@@ -77,6 +77,8 @@ The pin file keeps the text as it came from the clipboard. All layout is done at
 - `Pin` is `{ id, created_at, source_pane_id, lines: Vec<String>, marked: bool }`. There is no `PinLine`.
 - `lines_from_text` returns `Vec<String>`. It drops `\r`, spaces at the end of each line, and blank lines at the start and the end. Blank lines inside stay.
 - `toggle_mark(pin_id)` marks or unmarks the pin.
+- No duplicate pins: the clipboard keeps its text after a pin, so `add` compares the lines with the pins of the tab and adds a pin only when no pin holds exactly these lines. A removed pin can be pinned again. For text that a pin already holds, `add` stores the id of that pin in `show_pin_id` in the pin file. The viewer moves its cursor to that pin, scrolls to it and removes the request, so it acts one time.
+- `clear_requested` in the pin file is the request of the `clear` action that waits for the answer of the user.
 - Per-line format: a line is read as a string or as `{ text, marked }`. The pin is `marked` when it has lines and all of them were marked. The file is written in the per-pin format at the next edit. One test covers this.
 
 ### Blocks (`src/viewer/blocks.rs`, pure)
