@@ -1,0 +1,36 @@
+id = "isuru.pin"
+name = "Pin"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Pin a selected block of text in a pane beside the work pane"
+platforms = ["linux", "macos"]
+
+[[build]]
+command = ["cargo", "build", "--release"]
+
+[[actions]]
+id = "add"
+title = "Pin the selection"
+contexts = ["pane", "selection"]
+command = ["target/release/herdr-pin", "add"]
+
+[[actions]]
+id = "focus"
+title = "Focus the pins"
+contexts = ["pane"]
+command = ["target/release/herdr-pin", "focus"]
+
+[[actions]]
+id = "clear"
+title = "Clear the pins of this tab"
+contexts = ["pane"]
+command = ["target/release/herdr-pin", "clear"]
+
+[[panes]]
+id = "view"
+title = "herdr-pin"
+placement = "split"
+command = ["target/release/herdr-pin", "view"]
+
+[[startup]]
+command = ["target/release/herdr-pin", "restore"]

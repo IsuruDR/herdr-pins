@@ -1,0 +1,164 @@
+# herdr-pin
+
+A plugin for [Herdr](https://herdr.dev). Select a block of text with the mouse, press one key, and the block stays in a pane on the right. The focus stays in the pane you work in.
+
+```
++------------------------------------+---------------------------+
+| work pane (focus stays here)       | herdr-pin                 |
+|                                    | PIN 1                2/11 |
+| > _                                | [x] drrs-v2 certificate   |
+|                                    | [x] S3 NoSuchKey          |
+|                                    | [ ] GISB messages         |
+|                                    | PIN 2                 0/4 |
++------------------------------------+---------------------------+
+```
+
+We made it for long agent sessions. You get a list early, for example 11 triage items, and then you work on the items one at a time. Without a pin you scroll far up each time to read the list again.
+
+## What you need
+
+- Herdr 0.9.0 or later, on macOS or Linux. Windows is not supported. We tested it with Herdr 0.9.0 and 0.9.5.
+- A Rust toolchain (`cargo`), to build the plugin.
+- A clipboard tool: `pbpaste` on macOS (it comes with the system), `wl-paste` on Wayland or `xclip` on X11.
+- `ui.copy_on_select = true` in the Herdr configuration. This is the default.
+
+## Setup
+
+Three steps: build, link, bind the keys.
+
+**1. Build the plugin.** Run this in the folder of this repository:
+
+```
+cargo build --release
+```
+
+**2. Link it to Herdr.** `herdr plugin link` does not build, so do step 1 first.
+
+```
+herdr plugin link "$PWD"
+```
+
+Check that Herdr sees it:
+
+```
+herdr plugin list
+```
+
+The list must show `isuru.pin (Pin) enabled`.
+
+**3. Bind the keys.** herdr-pin does not change your Herdr configuration. Add these lines to `~/.config/herdr/config.toml`:
+
+```toml
+[[keys.command]]
+key = "prefix+a"
+type = "plugin_action"
+command = "isuru.pin.add"
+description = "pin the selection"
+
+[[keys.command]]
+key = "prefix+f"
+type = "plugin_action"
+command = "isuru.pin.focus"
+description = "focus the pins"
+
+[[keys.command]]
+key = "prefix+shift+a"
+type = "plugin_action"
+command = "isuru.pin.clear"
+description = "clear the pins of this tab"
+```
+
+Then load the configuration again:
+
+```
+herdr server reload-config
+```
+
+`prefix` is your Herdr prefix key. None of these three keys is a Herdr default. Choose other keys if you already use them.
+
+## Try it in one minute
+
+You can do this before you bind the keys.
+
+1. In a Herdr pane, print some lines:
+
+   ```
+   printf 'first item\nsecond item\nthird item\n'
+   ```
+
+2. Drag over the three lines with the mouse to select them.
+3. Pin them. Press `prefix+a`, or run this command in the same pane:
+
+   ```
+   herdr plugin action invoke isuru.pin.add
+   ```
+
+The pin pane opens on the right and shows the three lines. You continue to type in the left pane.
+
+## How to use it
+
+```
+ drag-select  -->  prefix+a  -->  the block is a new pin at the bottom of the pin pane
+ click a line in the pin pane  -->  the line is marked as done, and you type on in your pane
+```
+
+| You want to | Do this |
+|---|---|
+| Pin a block | Select it with the mouse, press `prefix+a` |
+| Mark a line as done | Click the line in the pin pane |
+| Remove the mark | Click the line again |
+| Use the keyboard in the pin pane | Press `prefix+f` |
+| Go back to your pane | Press Esc |
+| Remove all pins of the tab | Press `prefix+shift+a` |
+
+One selection makes one pin. Each line of the selection is one line of the pin, with its own mark. For two pins, select and pin two times. A selection in copy mode works too.
+
+Keys in the pin pane, after `prefix+f`:
+
+| Input | What it does |
+|---|---|
+| Up, Down, `j`, `k` | Move the cursor line |
+| Space | Mark or unmark the line under the cursor |
+| `x` | Remove the pin under the cursor |
+| Esc | Send the focus back to the pane you came from |
+| Click on a line | Mark or unmark that line, then send the focus back |
+| Mouse wheel | Scroll the pins. If the wheel moved the focus to the pin pane, the focus goes back |
+
+A marked line shows as `[x]` with dim text. The header of each pin shows its number and how many of its lines are marked, for example `PIN 1  2/11`. When you remove the last pin, the pin pane closes.
+
+## What stays, and where
+
+- Pins stay until you remove them.
+- Each tab has its own pins. Each Herdr session has its own pins too, so two sessions never share them.
+- After a Herdr restart, the pin pane opens again in each tab that had one, with all its pins. The focus stays where it was. The pane can be in a different place in the layout than before.
+- If you closed the pin pane by hand before the restart, it stays closed. The next pin in that tab opens it again.
+
+## Settings
+
+The pin pane is 35 percent as wide as the pane you pinned from. To change it, create `config.toml` in the folder that this command prints:
+
+```
+herdr plugin config-dir isuru.pin
+```
+
+```toml
+width_percent = 35
+```
+
+`width_percent` accepts 10 to 90. Any other value, or a file that is not valid TOML, gives the default of 35.
+
+## Remove it
+
+```
+herdr plugin unlink isuru.pin
+```
+
+Then remove the three key bindings from `~/.config/herdr/config.toml`.
+
+## Where it falls short
+
+- herdr-pin reads the clipboard. Herdr clears a mouse selection when you press a key, before the plugin runs, so the clipboard is the only place where the selection still is. If you copy other text between the selection and the key, that text is pinned. The real fix needs a change in Herdr: a way to give the selection to a plugin.
+- The pin keeps the text as you selected it. A mouse selection can end with a part of the next line, and a table keeps its border lines.
+- A long line continues on the next rows of the pin pane. Wide characters, such as most emoji and CJK text, count as one column, so such a row can be cut at the right edge.
+- Two Herdr clients on the same session share the pin pane of a tab. The pane that Esc returns to is the one that `prefix+f` remembered last, from any client.
+- After a restart, a tab whose remembered pane is gone gets no pin pane. Its pins stay, and the next pin in that tab opens the pane again.
