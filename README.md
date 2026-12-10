@@ -5,11 +5,11 @@ A plugin for [Herdr](https://herdr.dev). Select a block of text with the mouse, 
 ```
 +------------------------------------+---------------------------+
 | work pane (focus stays here)       | herdr-pins                |
-|                                    | PIN 1                2/11 |
-| > _                                | [x] drrs-v2 certificate   |
-|                                    | [x] S3 NoSuchKey          |
-|                                    | [ ] GISB messages         |
-|                                    | PIN 2                 0/4 |
+|                                    | [x] drrs-v2 certificate   |
+| > _                                |                           |
+|                                    | [ ] S3 NoSuchKey: retry   |
+|                                    |     the upload after the  |
+|                                    |     bucket fix            |
 +------------------------------------+---------------------------+
 ```
 
@@ -154,32 +154,35 @@ The pin pane opens on the right and shows the three lines. You continue to type 
 
 ```
  drag-select  -->  prefix+a  -->  the block is a new pin at the bottom of the pin pane
- click a line in the pin pane  -->  the line is marked as done, and you type on in your pane
+ click the first row of a pin, the one with the [ ] box  -->  the pin is marked as done, and you type on in your pane
 ```
 
 | You want to | Do this |
 |---|---|
 | Pin a block | Select it with the mouse, press `prefix+a` |
-| Mark a line as done | Click the line in the pin pane |
-| Remove the mark | Click the line again |
+| Mark a pin as done | Click the first row of the pin, the one with the `[ ]` box, in the pin pane |
+| Remove the mark | Click that first row again |
 | Use the keyboard in the pin pane | Press `prefix+f` |
 | Go back to your pane | Press Esc |
 | Remove all pins of the tab | Press `prefix+shift+a` |
 
-One selection makes one pin. Each line of the selection is one line of the pin, with its own mark. For two pins, select and pin two times. A selection in copy mode works too.
+One selection makes one pin, with one check box. For two pins, select and pin two times. To check off items one at a time, pin each item as its own pin. A selection in copy mode works too.
+
+The pin pane lays the text out again for its width. The lines of a paragraph are joined and wrapped at words. A table drawn with box characters is drawn again to fit. A table that cannot fit shows each row as `Header: value` lines. The pin keeps the text as you selected it.
 
 Keys in the pin pane, after `prefix+f`:
 
 | Input | What it does |
 |---|---|
-| Up, Down, `j`, `k` | Move the cursor line |
-| Space | Mark or unmark the line under the cursor |
+| Up, Down, `j`, `k` | Move the cursor to the next or the previous pin |
+| Space | Mark or unmark the pin under the cursor |
 | `x` | Remove the pin under the cursor |
 | Esc | Send the focus back to the pane you came from |
-| Click on a line | Mark or unmark that line, then send the focus back |
-| Mouse wheel | Scroll the pins. If the wheel moved the focus to the pin pane, the focus goes back |
+| Click on the first row of a pin (the row with the box) | Mark or unmark that pin, then send the focus back |
+| Click on the other rows of a pin | Move the cursor to that pin, then send the focus back |
+| Mouse wheel | Scroll the pins. Use it to read a pin that is taller than the pane. If the wheel moved the focus to the pin pane, the focus goes back |
 
-A marked line shows as `[x]` with dim text. The header of each pin shows its number and how many of its lines are marked, for example `PIN 1  2/11`. When you remove the last pin, the pin pane closes.
+A marked pin shows `[x]` and all its text is dim. One empty row separates two pins. When you remove the last pin, the pin pane closes.
 
 ## What stays, and where
 
@@ -213,7 +216,7 @@ Then remove the three key bindings from `~/.config/herdr/config.toml`.
 ## Where it falls short
 
 - herdr-pins reads the clipboard. Herdr clears a mouse selection when you press a key, before the plugin runs, so the clipboard is the only place where the selection still is. If you copy other text between the selection and the key, that text is pinned. The real fix needs a change in Herdr: a way to give the selection to a plugin.
-- The pin keeps the text as you selected it. A mouse selection can end with a part of the next line, and a table keeps its border lines.
-- A long line continues on the next rows of the pin pane. Wide characters, such as most emoji and CJK text, count as one column, so such a row can be cut at the right edge.
+- The pin keeps the text as you selected it, and a mouse selection can end with a part of the next line.
+- The pin pane joins two lines of a paragraph when the first line was full, because the source pane wrapped there. It can join two lines that were separate when both nearly fill the source pane. Only tables drawn with box characters are drawn again. A Markdown table written with `|` and `-` stays plain text.
 - Two Herdr clients on the same session share the pin pane of a tab. The pane that Esc returns to is the one that `prefix+f` remembered last, from any client. If no client used `prefix+f`, it is the pane of the first pin.
 - After a restart, a tab whose remembered pane is gone gets no pin pane. Its pins stay, and the next pin in that tab opens the pane again.
