@@ -9,7 +9,7 @@ use std::path::PathBuf;
 /// the pane that the pin pane was split from.
 pub const SPLIT_FROM_PANE_VAR: &str = "PIN_SPLIT_FROM_PANE";
 
-/// The fields of `HERDR_PLUGIN_CONTEXT_JSON` that herdr-pin reads.
+/// The fields of `HERDR_PLUGIN_CONTEXT_JSON` that herdr-pins reads.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct PluginContext {
     #[serde(default)]
@@ -49,7 +49,7 @@ impl PluginEnv {
         let optional = |name: &str| lookup(name).filter(|value| !value.is_empty());
         let required = |name: &str| {
             optional(name)
-                .ok_or_else(|| format!("{name} is missing or empty; Herdr must start herdr-pin"))
+                .ok_or_else(|| format!("{name} is missing or empty; Herdr must start herdr-pins"))
         };
         let context: PluginContext = match optional("HERDR_PLUGIN_CONTEXT_JSON") {
             Some(json) => serde_json::from_str(&json)

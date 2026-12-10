@@ -12,25 +12,25 @@ command = ["cargo", "build", "--release"]
 id = "add"
 title = "Pin the selection"
 contexts = ["pane", "selection"]
-command = ["target/release/herdr-pin", "add"]
+command = ["target/release/herdr-pins", "add"]
 
 [[actions]]
 id = "focus"
 title = "Focus the pins"
 contexts = ["pane"]
-command = ["target/release/herdr-pin", "focus"]
+command = ["target/release/herdr-pins", "focus"]
 
 [[actions]]
 id = "clear"
 title = "Clear the pins of this tab"
 contexts = ["pane"]
-command = ["target/release/herdr-pin", "clear"]
+command = ["target/release/herdr-pins", "clear"]
 
 [[panes]]
 id = "view"
-title = "herdr-pin"
+title = "herdr-pins"
 placement = "split"
-command = ["target/release/herdr-pin", "view"]
+command = ["target/release/herdr-pins", "view"]
 
 [[startup]]
-command = ["target/release/herdr-pin", "restore"]
+command = ["target/release/herdr-pins", "restore"]

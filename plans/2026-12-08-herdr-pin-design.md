@@ -1,8 +1,8 @@
-# herdr-pin: pin a selected block beside the work pane
+# herdr-pins: pin a selected block beside the work pane
 
 In a long agent session we get a list early, for example 11 triage items, and then work on the items one at a time. To see the list again we scroll far up. Claude Code in the terminal has no pin feature, and Herdr has none.
 
-We build a Herdr plugin, `herdr-pin`. We select a block with the mouse, press one shortcut, and the block stays in a pane on the right. The focus stays in the work pane.
+We build a Herdr plugin, `herdr-pins`. We select a block with the mouse, press one shortcut, and the block stays in a pane on the right. The focus stays in the work pane.
 
 ```
 +------------------------------------+---------------------------+
@@ -17,7 +17,7 @@ We build a Herdr plugin, `herdr-pin`. We select a block with the mouse, press on
 
 ## What we build
 
-One Rust binary, `herdr-pin`, with five subcommands. A manifest, `herdr-plugin.toml`, declares three of them as plugin actions, one as a plugin pane and one as a startup hook. The plugin needs Herdr 0.9.0 or later.
+One Rust binary, `herdr-pins`, with five subcommands. A manifest, `herdr-plugin.toml`, declares three of them as plugin actions, one as a plugin pane and one as a startup hook. The plugin needs Herdr 0.9.0 or later.
 
 | Subcommand | Declared as | What it does |
 |---|---|---|
@@ -32,7 +32,7 @@ The user binds keys to the actions in `~/.config/herdr/config.toml` with `[[keys
 ## Flow of a pin
 
 ```
- user                 Herdr                    herdr-pin add            pin file          herdr-pin view
+ user                 Herdr                    herdr-pins add            pin file          herdr-pins view
   |  drag to select     |                           |                      |                    |
   |-------------------->| copies the selection      |                      |                    |
   |                     | to the clipboard          |                      |                    |
@@ -125,7 +125,7 @@ A wheel event gets the same treatment as a click. After it scrolls, the viewer r
 
 Herdr restores the layout after a restart, but it does not start the program of a plugin pane again. The pin pane comes back with its label and a plain shell in it. The spike on Herdr 0.9.0 showed this.
 
-The manifest has a `[[startup]]` entry that runs `herdr-pin restore`. Herdr runs a startup hook one time after the server starts.
+The manifest has a `[[startup]]` entry that runs `herdr-pins restore`. Herdr runs a startup hook one time after the server starts.
 
 ```
  Herdr starts
@@ -134,7 +134,7 @@ The manifest has a `[[startup]]` entry that runs `herdr-pin restore`. Herdr runs
  Herdr restores the layout: the pin pane is back as a plain shell
       |
       v
- Herdr runs the startup hook: herdr-pin restore
+ Herdr runs the startup hook: herdr-pins restore
       |
       v
  for each pane with the pin label:

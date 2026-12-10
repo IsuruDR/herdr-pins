@@ -1,4 +1,4 @@
-//! Every call from herdr-pin to Herdr goes through this module.
+//! Every call from herdr-pins to Herdr goes through this module.
 //!
 //! Commands and the viewer take `&impl Herdr`, so tests replace Herdr with
 //! `fake::FakeHerdr`. `HerdrCli` runs the Herdr CLI through `HERDR_BIN_PATH`, and
@@ -18,10 +18,10 @@ use std::time::Duration;
 pub const PIN_PANE_ENTRYPOINT: &str = "view";
 /// The pane title in `herdr-plugin.toml`. Herdr shows it as the pane label,
 /// and `pin_panes_in_tab` finds the pin pane by it.
-pub const PIN_PANE_TITLE: &str = "herdr-pin";
+pub const PIN_PANE_TITLE: &str = "herdr-pins";
 
 /// One entry of `herdr pane list`. Herdr 0.9.0 gives more fields (`cwd`,
-/// `terminal_id`, `workspace_id` and others); herdr-pin reads these four.
+/// `terminal_id`, `workspace_id` and others); herdr-pins reads these four.
 /// No field tells which process runs in the pane.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct PaneEntry {
@@ -175,7 +175,7 @@ impl HerdrCli {
             .set_read_timeout(Some(Duration::from_secs(2)))
             .map_err(HerdrError::Unreachable)?;
         let request =
-            json!({ "id": format!("herdr-pin:{method}"), "method": method, "params": params });
+            json!({ "id": format!("herdr-pins:{method}"), "method": method, "params": params });
         writeln!(stream, "{request}").map_err(HerdrError::Unreachable)?;
         let mut answer = String::new();
         BufReader::new(stream)
@@ -425,8 +425,8 @@ mod tests {
             dir.path(),
             r#"echo '{"id":"cli","result":{"type":"pane_list","panes":[
               {"pane_id":"w1:p1","tab_id":"w1:t1"},
-              {"pane_id":"w1:p2","tab_id":"w1:t1","label":"herdr-pin"},
-              {"pane_id":"w1:p3","tab_id":"w1:t2","label":"herdr-pin"},
+              {"pane_id":"w1:p2","tab_id":"w1:t1","label":"herdr-pins"},
+              {"pane_id":"w1:p3","tab_id":"w1:t2","label":"herdr-pins"},
               {"pane_id":"w1:p4","tab_id":"w1:t1","label":"notes"}]}}'"#,
         );
 
@@ -440,7 +440,7 @@ mod tests {
             dir.path(),
             r#"echo '{"id":"cli","result":{"type":"pane_list","panes":[
               {"pane_id":"w1:p1","tab_id":"w1:t1","label":null,"focused":true,"terminal_id":"term_1","workspace_id":"w1"},
-              {"pane_id":"w1:p2","tab_id":"w1:t1","label":"herdr-pin","focused":false,"terminal_id":"term_2","workspace_id":"w1"}]}}'"#,
+              {"pane_id":"w1:p2","tab_id":"w1:t1","label":"herdr-pins","focused":false,"terminal_id":"term_2","workspace_id":"w1"}]}}'"#,
         );
 
         let panes = herdr.list_panes().unwrap();
@@ -457,7 +457,7 @@ mod tests {
                 PaneEntry {
                     pane_id: "w1:p2".into(),
                     tab_id: "w1:t1".into(),
-                    label: Some("herdr-pin".into()),
+                    label: Some("herdr-pins".into()),
                     focused: false,
                 },
             ]
@@ -492,7 +492,7 @@ mod tests {
             reader.read_line(&mut request).unwrap();
             writeln!(
                 reader.get_mut(),
-                r#"{{"id":"herdr-pin:pane.focus","result":{{"type":"pane_info","pane":{{"pane_id":"w1:p1"}}}}}}"#
+                r#"{{"id":"herdr-pins:pane.focus","result":{{"type":"pane_info","pane":{{"pane_id":"w1:p1"}}}}}}"#
             )
             .unwrap();
             request

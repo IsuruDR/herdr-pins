@@ -1,10 +1,10 @@
-# herdr-pin
+# herdr-pins
 
 A plugin for [Herdr](https://herdr.dev). Select a block of text with the mouse, press one key, and the block stays in a pane on the right. The focus stays in the pane you work in.
 
 ```
 +------------------------------------+---------------------------+
-| work pane (focus stays here)       | herdr-pin                 |
+| work pane (focus stays here)       | herdr-pins                |
 |                                    | PIN 1                2/11 |
 | > _                                | [x] drrs-v2 certificate   |
 |                                    | [x] S3 NoSuchKey          |
@@ -46,7 +46,7 @@ herdr plugin list
 
 The list must show `isuru.pin (Pin) enabled`.
 
-**3. Bind the keys.** herdr-pin does not change your Herdr configuration. Add these lines to `~/.config/herdr/config.toml`:
+**3. Bind the keys.** herdr-pins does not change your Herdr configuration. Add these lines to `~/.config/herdr/config.toml`:
 
 ```toml
 [[keys.command]]
@@ -157,7 +157,7 @@ Then remove the three key bindings from `~/.config/herdr/config.toml`.
 
 ## Where it falls short
 
-- herdr-pin reads the clipboard. Herdr clears a mouse selection when you press a key, before the plugin runs, so the clipboard is the only place where the selection still is. If you copy other text between the selection and the key, that text is pinned. The real fix needs a change in Herdr: a way to give the selection to a plugin.
+- herdr-pins reads the clipboard. Herdr clears a mouse selection when you press a key, before the plugin runs, so the clipboard is the only place where the selection still is. If you copy other text between the selection and the key, that text is pinned. The real fix needs a change in Herdr: a way to give the selection to a plugin.
 - The pin keeps the text as you selected it. A mouse selection can end with a part of the next line, and a table keeps its border lines.
 - A long line continues on the next rows of the pin pane. Wide characters, such as most emoji and CJK text, count as one column, so such a row can be cut at the right edge.
 - Two Herdr clients on the same session share the pin pane of a tab. The pane that Esc returns to is the one that `prefix+f` remembered last, from any client. If no client used `prefix+f`, it is the pane of the first pin.

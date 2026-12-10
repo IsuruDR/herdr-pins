@@ -25,7 +25,7 @@ impl fmt::Display for TextError {
             TextError::Empty => write!(f, "nothing to pin: select text first"),
             TextError::NoClipboardTool => write!(
                 f,
-                "no clipboard tool found: herdr-pin needs pbpaste (macOS), wl-paste or xclip (Linux)"
+                "no clipboard tool found: herdr-pins needs pbpaste (macOS), wl-paste or xclip (Linux)"
             ),
             TextError::ClipboardFailed(reason) => {
                 write!(f, "could not read the clipboard: {reason}")

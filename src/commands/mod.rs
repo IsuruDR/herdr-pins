@@ -11,7 +11,7 @@ use crate::herdr::HerdrCli;
 use crate::text_source;
 use std::error::Error;
 
-pub const USAGE: &str = "usage: herdr-pin <add|focus|clear|view|restore>";
+pub const USAGE: &str = "usage: herdr-pins <add|focus|clear|view|restore>";
 
 pub fn run(subcommand: &str) -> Result<(), Box<dyn Error>> {
     match subcommand {

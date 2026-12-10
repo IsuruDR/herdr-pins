@@ -12,7 +12,7 @@ In a long agent session I get a list early, for example 11 items from a triage. 
 
 **What I built**
 
-A plugin, `herdr-pin`: <link>. I select text, press a key, and the text goes to a plugin pane on the right, opened with `--no-focus`.
+A plugin, `herdr-pins`: <link>. I select text, press a key, and the text goes to a plugin pane on the right, opened with `--no-focus`.
 
 **Where it does not fit**
 

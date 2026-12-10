@@ -1,4 +1,4 @@
-//! herdr-pin: pin a selected block of terminal text in a pane beside the work pane.
+//! herdr-pins: pin a selected block of terminal text in a pane beside the work pane.
 
 pub mod commands;
 pub mod config;
