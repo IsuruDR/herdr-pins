@@ -83,7 +83,7 @@ impl PluginEnv {
 #[cfg(test)]
 pub(crate) fn test_env(dir: &std::path::Path) -> PluginEnv {
     PluginEnv {
-        plugin_id: "isuru.pin".into(),
+        plugin_id: "isurudr.pins".into(),
         bin_path: "herdr".into(),
         socket_path: dir.join("herdr.sock"),
         state_dir: dir.join("state"),
@@ -102,7 +102,7 @@ mod tests {
 
     fn herdr_variables() -> HashMap<&'static str, &'static str> {
         HashMap::from([
-            ("HERDR_PLUGIN_ID", "isuru.pin"),
+            ("HERDR_PLUGIN_ID", "isurudr.pins"),
             ("HERDR_BIN_PATH", "/usr/local/bin/herdr"),
             ("HERDR_SOCKET_PATH", "/tmp/herdr.sock"),
             ("HERDR_PLUGIN_STATE_DIR", "/tmp/state"),

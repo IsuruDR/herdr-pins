@@ -44,7 +44,7 @@ Check that Herdr sees it:
 herdr plugin list
 ```
 
-The list must show `isuru.pin (Pin) enabled`.
+The list must show `isurudr.pins (Pin) enabled`.
 
 **3. Bind the keys.** herdr-pins does not change your Herdr configuration. Add these lines to `~/.config/herdr/config.toml`:
 
@@ -52,19 +52,19 @@ The list must show `isuru.pin (Pin) enabled`.
 [[keys.command]]
 key = "prefix+a"
 type = "plugin_action"
-command = "isuru.pin.add"
+command = "isurudr.pins.add"
 description = "pin the selection"
 
 [[keys.command]]
 key = "prefix+f"
 type = "plugin_action"
-command = "isuru.pin.focus"
+command = "isurudr.pins.focus"
 description = "focus the pins"
 
 [[keys.command]]
 key = "prefix+shift+a"
 type = "plugin_action"
-command = "isuru.pin.clear"
+command = "isurudr.pins.clear"
 description = "clear the pins of this tab"
 ```
 
@@ -75,6 +75,61 @@ herdr server reload-config
 ```
 
 `prefix` is your Herdr prefix key. None of these three keys is a Herdr default. Choose other keys if you already use them.
+
+## Set it up with an AI agent
+
+If you use a coding agent such as Claude Code or Codex, give it this prompt. It does the three setup steps for you and asks before it changes your Herdr configuration.
+
+````text
+Set up the Herdr plugin herdr-pins on this computer.
+Repository: https://github.com/IsuruDR/herdr-pins
+
+Rules:
+- Run each command and read its output before you go to the next step.
+- If a step fails, stop and show me the output. Do not try a workaround.
+- Do not change ~/.config/herdr/config.toml before I say yes in step 5.
+- Do not restart Herdr and do not stop a Herdr session.
+
+Steps:
+1. Check the requirements. Stop and tell me what is missing if a check fails.
+   - `herdr --version` must print 0.9.0 or later.
+   - `cargo --version` must work.
+   - A clipboard tool must exist: `pbpaste` on macOS, `wl-paste` or `xclip` on Linux.
+2. Get the code. If this folder is not already a clone of the repository,
+   ask me where to put it, then run `git clone` with the repository URL.
+3. In the repository folder, run `cargo build --release`.
+   The file `target/release/herdr-pins` must exist after the build.
+4. In the repository folder, run `herdr plugin link "$PWD"`.
+   Then run `herdr plugin list`. The output must show `isurudr.pins (Pin) enabled`.
+5. Key bindings. Read ~/.config/herdr/config.toml and list the keys that are
+   already in use. Propose these three bindings, with other keys if one is in use:
+
+   [[keys.command]]
+   key = "prefix+a"
+   type = "plugin_action"
+   command = "isurudr.pins.add"
+   description = "pin the selection"
+
+   [[keys.command]]
+   key = "prefix+f"
+   type = "plugin_action"
+   command = "isurudr.pins.focus"
+   description = "focus the pins"
+
+   [[keys.command]]
+   key = "prefix+shift+a"
+   type = "plugin_action"
+   command = "isurudr.pins.clear"
+   description = "clear the pins of this tab"
+
+   Show me the lines you want to add and wait for my yes. Then add them to
+   the end of the file and run `herdr server reload-config`.
+6. Tell me how to try it: I select some text with the mouse in a Herdr pane
+   and press the key for `isurudr.pins.add`. A pane with the text opens on the right.
+   Do not run a plugin action yourself, because it opens a pane in my session.
+7. Report: the Herdr version, the folder of the repository, the three keys,
+   and each step that you did not do.
+````
 
 ## Try it in one minute
 
@@ -90,7 +145,7 @@ You can do this before you bind the keys.
 3. Pin them. Press `prefix+a`, or run this command in the same pane:
 
    ```
-   herdr plugin action invoke isuru.pin.add
+   herdr plugin action invoke isurudr.pins.add
    ```
 
 The pin pane opens on the right and shows the three lines. You continue to type in the left pane.
@@ -138,7 +193,7 @@ A marked line shows as `[x]` with dim text. The header of each pin shows its num
 The pin pane is 35 percent as wide as the pane you pinned from. To change it, create `config.toml` in the folder that this command prints:
 
 ```
-herdr plugin config-dir isuru.pin
+herdr plugin config-dir isurudr.pins
 ```
 
 ```toml
@@ -150,7 +205,7 @@ width_percent = 35
 ## Remove it
 
 ```
-herdr plugin unlink isuru.pin
+herdr plugin unlink isurudr.pins
 ```
 
 Then remove the three key bindings from `~/.config/herdr/config.toml`.

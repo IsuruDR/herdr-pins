@@ -178,7 +178,7 @@ The manifest has a `[[startup]]` entry that runs `herdr-pins restore`. Herdr run
 - Unit tests cover the pin file (append, mark, unpin, clear, two writers at the same time, a damaged file) and the drawing function (one pin, many pins, a marked line, a pane that is too short, scroll).
 - End to end in a live Herdr session:
   1. `herdr plugin link <worktree>`.
-  2. Select text in a pane, then `herdr plugin action invoke isuru.pin.add`.
+  2. Select text in a pane, then `herdr plugin action invoke isurudr.pins.add`.
   3. `herdr pane list` shows the pin pane, and its `focused` field still marks the work pane. `herdr pane current` cannot show this, because it reports the pane that ran the command.
   4. `herdr pane read <pin pane>` shows the pinned text.
   5. Repeat for a second pin, a mark, an unpin and `clear`.

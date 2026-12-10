@@ -372,7 +372,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let herdr = cli_with_binary(
             dir.path(),
-            r#"echo '{"id":"cli","result":{"type":"plugin_pane_opened","plugin_pane":{"plugin_id":"isuru.pin","entrypoint":"view","pane":{"pane_id":"w1:p9"}}}}'"#,
+            r#"echo '{"id":"cli","result":{"type":"plugin_pane_opened","plugin_pane":{"plugin_id":"isurudr.pins","entrypoint":"view","pane":{"pane_id":"w1:p9"}}}}'"#,
         );
 
         let pane_id = herdr.open_pin_pane("w1:p1").unwrap();
@@ -386,7 +386,7 @@ mod tests {
                 "pane",
                 "open",
                 "--plugin",
-                "isuru.pin",
+                "isurudr.pins",
                 "--entrypoint",
                 "view",
                 "--placement",
