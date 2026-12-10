@@ -1,7 +1,6 @@
 //! `clear`: asks the viewer to remove all pins of the tab. The request goes in
 //! the pin file, and the focus goes to the pin pane, where the viewer asks the
-//! user to confirm. On yes, the viewer removes the pins and exits, and Herdr
-//! closes the pin pane when its process exits.
+//! user to confirm. On yes, the viewer removes the pins. The pane stays open.
 
 use super::focus::{Focused, focus};
 use crate::env::PluginEnv;

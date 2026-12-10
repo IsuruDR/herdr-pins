@@ -78,6 +78,7 @@ The pin file keeps the text as it came from the clipboard. All layout is done at
 - `lines_from_text` returns `Vec<String>`. It drops `\r`, spaces at the end of each line, and blank lines at the start and the end. Blank lines inside stay.
 - `toggle_mark(pin_id)` marks or unmarks the pin.
 - No duplicate pins: the clipboard keeps its text after a pin, so `add` compares the lines with the pins of the tab and adds a pin only when no pin holds exactly these lines. A removed pin can be pinned again. For text that a pin already holds, `add` stores the id of that pin in `show_pin_id` in the pin file. The viewer moves its cursor to that pin, scrolls to it and removes the request, so it acts one time.
+- The pin pane closes only on `q`. With no pins, after a clear or after the last `x`, it stays open and shows the hint `No pins. Select text and pin it. q closes this pane.` in dim text. After a Herdr restart, `restore` opens a pin pane only for a tab that has pins.
 - `clear_requested` in the pin file is the request of the `clear` action that waits for the answer of the user.
 - Per-line format: a line is read as a string or as `{ text, marked }`. The pin is `marked` when it has lines and all of them were marked. The file is written in the per-pin format at the next edit. One test covers this.
 
@@ -127,7 +128,7 @@ The pin file keeps the text as it came from the clipboard. All layout is done at
 | Click on a body row | Move the cursor to the pin, return the focus |
 
 - `Edit::ToggleMark { pin_id }`.
-- Clear with a confirmation: the `clear` action removes nothing. It sets `clear_requested` in the pin file and moves the focus to the pin pane. If the pane is closed, it opens the pane first. The viewer shows `Clear all N pins? y = yes, other key = no` in the first row. `y` removes all pins, and the pane closes. Any other key or a click cancels. In both cases the focus returns to the work pane. A new pin ends a request that got no answer.
+- Clear with a confirmation: the `clear` action removes nothing. In a tab with no pins it does nothing more. In a tab with pins it sets `clear_requested` in the pin file and moves the focus to the pin pane. If the pane is closed, it opens the pane first. The viewer shows `Clear all N pins? y = yes, other key = no` in the first row. `y` removes all pins. Any other key or a click cancels. In both cases the focus returns to the work pane. Each `add` ends a request that got no answer, also when the text is a duplicate and no pin is added.
 - `terminal.rs` draws all rows of a marked pin dim, and a thin bar in a base colour of the terminal theme at the left of each row of the pin under the cursor. The bar has a column of its own at the left edge of the pane, and the rows start after it.
 
 ### Other files

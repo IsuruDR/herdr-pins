@@ -9,6 +9,9 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, MouseButton, MouseEvent,
 /// Rows that one turn of the mouse wheel scrolls.
 pub const WHEEL_ROWS: usize = 3;
 
+/// What a pane with no pins shows.
+pub const NO_PINS_HINT: &str = "No pins. Select text and pin it. q closes this pane.";
+
 /// A change to the pin file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Edit {
@@ -59,7 +62,8 @@ pub enum FocusAfter {
 pub struct Outcome {
     pub edit: Option<Edit>,
     pub focus: FocusAfter,
-    /// The viewer exits and Herdr closes the pin pane. The pins stay in the
+    /// The viewer exits and Herdr closes the pin pane. Only `q` asks for
+    /// this: a pane with no pins stays open. The pins stay in the
     /// pin file, so the next `add` shows them again.
     pub close_pane: bool,
 }
@@ -116,6 +120,13 @@ impl ViewerState {
     /// The rows on the screen. While a clear request waits for its answer,
     /// the question takes the first row and the pins follow.
     pub fn visible_rows(&self) -> Vec<Row> {
+        if self.pins.is_empty() {
+            return vec![Row {
+                text: NO_PINS_HINT.to_string(),
+                kind: RowKind::Hint,
+                target: RowTarget::Gap,
+            }];
+        }
         if !self.clear_requested {
             return draw::draw(&self.pins, self.cursor, self.scroll, self.size);
         }

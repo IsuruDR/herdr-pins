@@ -29,6 +29,8 @@ pub enum RowKind {
     Gap,
     /// The question of the viewer, above the pins.
     Prompt,
+    /// The text of a pane with no pins.
+    Hint,
 }
 
 /// What a click on a row acts on.

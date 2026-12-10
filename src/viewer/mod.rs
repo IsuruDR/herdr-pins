@@ -1,6 +1,6 @@
 //! `view`: the pin pane. Draws the pins of the tab, redraws when the pin file
-//! changes, and reacts to keys and the mouse. Exits when the tab has no pins
-//! or on `q`, and Herdr then closes the pane.
+//! changes, and reacts to keys and the mouse. Exits only on `q`, and Herdr
+//! then closes the pane. A tab with no pins shows a hint.
 
 pub mod blocks;
 pub mod draw;
@@ -29,9 +29,6 @@ pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
     let tab_id = env.tab_id.as_deref().ok_or("Herdr gave no tab id")?;
     let store = env.pin_store(tab_id)?;
     let file = store.load()?;
-    if file.pins.is_empty() {
-        return Ok(());
-    }
     // Workaround. Assumption: Herdr gives this pane its split size a short
     // time after the process starts; on Herdr 0.9.0 the size at start was the
     // whole tab. The first poll creates crossterm's event reader and its
@@ -84,7 +81,7 @@ pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
             Input::Terminal(_) => Outcome::default(),
         };
         apply(outcome, &mut state, &store, herdr, env.pane_id.as_deref())?;
-        if outcome.close_pane || state.pins().is_empty() {
+        if outcome.close_pane {
             break;
         }
         screen.render(&state)?;
@@ -240,14 +237,17 @@ mod tests {
     }
 
     #[test]
-    fn unpin_of_the_last_pin_leaves_no_pins_so_the_viewer_exits() {
+    fn unpin_of_the_last_pin_leaves_an_open_viewer_that_shows_the_hint() {
         let (_dir, store, mut state) = viewer_over_one_pin(None);
 
         let outcome = state.handle_key(key(KeyCode::Char('x')));
         apply(outcome, &mut state, &store, &FakeHerdr::default(), None).unwrap();
 
-        assert!(state.pins().is_empty());
+        assert!(!outcome.close_pane);
         assert!(store.load().unwrap().pins.is_empty());
+        let rows = state.visible_rows();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].kind, draw::RowKind::Hint);
     }
 
     #[test]
