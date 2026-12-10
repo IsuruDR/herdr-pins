@@ -299,6 +299,15 @@ impl ViewerState {
         self.scroll_to_cursor();
     }
 
+    /// Moves the cursor to the pin with this id and scrolls to it. A pin that
+    /// is gone changes nothing.
+    pub fn move_cursor_to_pin(&mut self, pin_id: u64) {
+        if let Some(pin_index) = self.pins.iter().position(|pin| pin.id == pin_id) {
+            self.cursor = Some(pin_index);
+            self.scroll_to_cursor();
+        }
+    }
+
     /// Scrolls so the first row of the cursor pin is visible, and shows as
     /// much of the pin below it as fits.
     fn scroll_to_cursor(&mut self) {
@@ -736,5 +745,23 @@ mod tests {
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[0].text, "Clear all 1 pin? y = yes, other key = no");
         assert_eq!(rows[2].text, "    b");
+    }
+
+    #[test]
+    fn move_cursor_to_pin_goes_to_that_pin_and_scrolls_it_into_view() {
+        // Rows: `[ ] a`, a gap, `[ ] b`, a gap, `[ ] c`. The pane is 2 high.
+        let mut state = viewer(&["a", "b", "c"], 2);
+
+        // The last screenful is rows 3 and 4: a gap and `[ ] c`.
+        state.move_cursor_to_pin(3);
+        assert_eq!(state.cursor(), at(2));
+        assert_eq!(state.scroll(), 3);
+
+        state.move_cursor_to_pin(1);
+        assert_eq!(state.cursor(), at(0));
+        assert_eq!(state.scroll(), 0);
+
+        state.move_cursor_to_pin(9);
+        assert_eq!(state.cursor(), at(0));
     }
 }

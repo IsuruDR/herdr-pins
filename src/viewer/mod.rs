@@ -58,8 +58,9 @@ pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
     });
 
     let mut screen = terminal::Screen::enter()?;
-    let mut state = ViewerState::new(file.pins, screen.size()?);
+    let mut state = ViewerState::new(file.pins.clone(), screen.size()?);
     state.set_clear_requested(file.clear_requested);
+    show_requested_pin(file.show_pin_id, &mut state, &store)?;
     screen.render(&state)?;
     for input in inputs {
         let outcome = match input {
@@ -69,6 +70,7 @@ pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
                     if file.pins != state.pins() {
                         state.set_pins(file.pins);
                     }
+                    show_requested_pin(file.show_pin_id, &mut state, &store)?;
                 }
                 Outcome::default()
             }
@@ -88,6 +90,20 @@ pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
         screen.render(&state)?;
     }
     Ok(())
+}
+
+/// Moves the cursor to the pin that `add` asked to show, and removes the
+/// request from the pin file, so it acts one time.
+fn show_requested_pin(
+    show_pin_id: Option<u64>,
+    state: &mut ViewerState,
+    store: &PinStore,
+) -> std::io::Result<()> {
+    let Some(pin_id) = show_pin_id else {
+        return Ok(());
+    };
+    state.move_cursor_to_pin(pin_id);
+    store.update(|file| file.show_pin_id = None)
 }
 
 /// Writes the edit to the pin file and moves the focus as the outcome asks.
@@ -314,5 +330,23 @@ mod tests {
         let wider = FakeHerdr::default();
         set_width(&env, &wider);
         assert_eq!(wider.calls(), ["resize_pane w1:p9 left 0.10"]);
+    }
+
+    #[test]
+    fn requested_pin_gets_the_cursor_and_the_request_is_removed() {
+        let (_dir, store, mut state) = viewer_over_one_pin(None);
+        let file = store
+            .update(|file| {
+                file.append(lines_from_text("c"), None, "t".into());
+                file.show_pin_id = Some(2);
+                file.clone()
+            })
+            .unwrap();
+        state.set_pins(file.pins);
+
+        show_requested_pin(file.show_pin_id, &mut state, &store).unwrap();
+
+        assert_eq!(state.cursor(), Some(1));
+        assert_eq!(store.load().unwrap().show_pin_id, None);
     }
 }

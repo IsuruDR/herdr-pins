@@ -13,9 +13,9 @@ use time::format_description::well_known::Rfc3339;
 pub enum PinnedAs {
     /// The text became a new pin with this id.
     NewPin(u64),
-    /// A pin with this id already holds the same text, so no pin was added.
-    /// The clipboard keeps its text after a pin, and a second press of the
-    /// shortcut must not pin it again.
+    /// A pin with this id already holds the same text, so no pin was added,
+    /// and the viewer is asked to show that pin. The clipboard keeps its text
+    /// after a pin, and a second press of the shortcut must not pin it again.
     ExistingPin(u64),
 }
 
@@ -47,7 +47,10 @@ pub fn add(
         // closed, must not ask again after a new pin.
         file.clear_requested = false;
         match file.pin_with_lines(&lines) {
-            Some(pin_id) => PinnedAs::ExistingPin(pin_id),
+            Some(pin_id) => {
+                file.show_pin_id = Some(pin_id);
+                PinnedAs::ExistingPin(pin_id)
+            }
             None => PinnedAs::NewPin(file.append(lines, env.pane_id.clone(), created_at)),
         }
     })?;
@@ -175,7 +178,9 @@ mod tests {
         let again = add(&env, &herdr, || Ok("\nsame  \ntext\n".into()), NOW.into()).unwrap();
 
         assert_eq!(again.pin, PinnedAs::ExistingPin(1));
-        assert_eq!(store.load().unwrap().pins.len(), 2);
+        let file = store.load().unwrap();
+        assert_eq!(file.pins.len(), 2);
+        assert_eq!(file.show_pin_id, Some(1));
 
         store.update(|file| file.unpin(1)).unwrap();
         let after_unpin = add(&env, &herdr, || Ok("same\ntext".into()), NOW.into()).unwrap();
