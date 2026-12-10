@@ -86,6 +86,8 @@ impl Screen {
                     }
                 }
                 RowKind::Gap => {}
+                RowKind::Prompt => queue!(self.out, SetAttribute(Attribute::Bold))?,
+                RowKind::Hint => queue!(self.out, SetAttribute(Attribute::Dim))?,
             }
             queue!(
                 self.out,

@@ -19,6 +19,15 @@ pub struct PinFile {
     /// came from; `add` stores the pane it ran in when none is stored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work_pane_id: Option<String>,
+    /// `clear` asked to remove all pins, and the viewer has not asked the
+    /// user yet or waits for the answer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub clear_requested: bool,
+    /// The pin that `add` asks the viewer to show: the pin that already holds
+    /// the text of a second `add`. The viewer moves the cursor to it and
+    /// removes this request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_pin_id: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -116,6 +125,14 @@ pub fn lines_from_text(text: &str) -> Vec<String> {
 }
 
 impl PinFile {
+    /// The id of the pin that holds exactly these lines, if there is one.
+    pub fn pin_with_lines(&self, lines: &[String]) -> Option<u64> {
+        self.pins
+            .iter()
+            .find(|pin| pin.lines == lines)
+            .map(|pin| pin.id)
+    }
+
     /// Appends a pin that is not marked and returns its id: the highest id in
     /// the file plus one.
     pub fn append(
@@ -153,9 +170,11 @@ impl PinFile {
         self.pins.len() != count_before
     }
 
-    /// Removes all pins. The stored work pane stays.
+    /// Removes all pins and ends a clear request. The stored work pane stays.
     pub fn clear(&mut self) {
         self.pins.clear();
+        self.clear_requested = false;
+        self.show_pin_id = None;
     }
 }
 

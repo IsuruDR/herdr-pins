@@ -23,7 +23,12 @@ pub fn run(subcommand: &str) -> Result<(), Box<dyn Error>> {
                 text_source::read_clipboard,
                 add::now_utc()?,
             )?;
-            println!("pinned {}", added.pin_id);
+            match added.pin {
+                add::PinnedAs::NewPin(pin_id) => println!("pinned {pin_id}"),
+                add::PinnedAs::ExistingPin(pin_id) => {
+                    println!("pin {pin_id} already holds this text")
+                }
+            }
             Ok(())
         }
         "focus" => {
@@ -36,8 +41,10 @@ pub fn run(subcommand: &str) -> Result<(), Box<dyn Error>> {
         }
         "clear" => {
             let env = PluginEnv::from_process()?;
-            clear::clear(&env)?;
-            println!("cleared the pins of this tab");
+            match clear::clear(&env, &HerdrCli::new(&env))? {
+                clear::Cleared::AskedInPinPane => println!("the pin pane asks to confirm"),
+                clear::Cleared::NoPins => println!("this tab has no pins"),
+            }
             Ok(())
         }
         "view" => {

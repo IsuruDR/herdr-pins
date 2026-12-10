@@ -18,9 +18,19 @@ pub struct PaneSize {
 /// How a row looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RowKind {
-    CheckBox { marked: bool, under_cursor: bool },
-    Body { marked: bool, under_cursor: bool },
+    CheckBox {
+        marked: bool,
+        under_cursor: bool,
+    },
+    Body {
+        marked: bool,
+        under_cursor: bool,
+    },
     Gap,
+    /// The question of the viewer, above the pins.
+    Prompt,
+    /// The text of a pane with no pins.
+    Hint,
 }
 
 /// What a click on a row acts on.

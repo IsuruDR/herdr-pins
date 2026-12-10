@@ -164,9 +164,9 @@ The pin pane opens on the right and shows the three lines. You continue to type 
 | Remove the mark | Click that first row again |
 | Use the keyboard in the pin pane | Press `prefix+f` |
 | Go back to your pane | Press Esc |
-| Remove all pins of the tab | Press `prefix+shift+a` |
+| Remove all pins of the tab | Press `prefix+shift+a`. The pin pane asks `Clear all 5 pins?`. Press `y` for yes. Any other key or a click is no. The pane stays open |
 
-One selection makes one pin, with one check box. For two pins, select and pin two times. To check off items one at a time, pin each item as its own pin. A selection in copy mode works too.
+One selection makes one pin, with one check box. Text that a pin of the tab already holds is not pinned a second time, so a second press of `prefix+a` adds nothing. The pin pane moves its cursor to the pin that holds the text and scrolls to it. For two pins, select and pin two times. To check off items one at a time, pin each item as its own pin. A selection in copy mode works too.
 
 The pin pane lays the text out again for its width. The lines of a paragraph are joined and wrapped at words. A table drawn with box characters is drawn again to fit. A table that cannot fit shows each row as `Header: value` lines. The pin keeps the text as you selected it.
 
@@ -183,7 +183,7 @@ Keys in the pin pane, after `prefix+f`:
 | Click on the other rows of a pin | Move the cursor to that pin, then send the focus back |
 | Mouse wheel | Scroll the pins. Use it to read a pin that is taller than the pane. If the wheel moved the focus to the pin pane, the focus goes back |
 
-A marked pin shows `[x]` and all its text is dim. The pin under the cursor has a thin bar at the left edge of the pane. One empty row separates two pins. When you remove the last pin, the pin pane closes.
+A marked pin shows `[x]` and all its text is dim. The pin under the cursor has a thin bar at the left edge of the pane. One empty row separates two pins. The pin pane stays open when no pin is left, and shows a hint. Only `q` closes it.
 
 ## What stays, and where
 
