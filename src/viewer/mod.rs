@@ -28,8 +28,8 @@ enum Input {
 pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
     let tab_id = env.tab_id.as_deref().ok_or("Herdr gave no tab id")?;
     let store = env.pin_store(tab_id)?;
-    let pins = store.load()?.pins;
-    if pins.is_empty() {
+    let file = store.load()?;
+    if file.pins.is_empty() {
         return Ok(());
     }
     // Workaround. Assumption: Herdr gives this pane its split size a short
@@ -58,15 +58,17 @@ pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
     });
 
     let mut screen = terminal::Screen::enter()?;
-    let mut state = ViewerState::new(pins, screen.size()?);
+    let mut state = ViewerState::new(file.pins, screen.size()?);
+    state.set_clear_requested(file.clear_requested);
     screen.render(&state)?;
     for input in inputs {
         let outcome = match input {
             Input::PinFileChanged => {
-                if let Ok(file) = store.load()
-                    && file.pins != state.pins()
-                {
-                    state.set_pins(file.pins);
+                if let Ok(file) = store.load() {
+                    state.set_clear_requested(file.clear_requested);
+                    if file.pins != state.pins() {
+                        state.set_pins(file.pins);
+                    }
                 }
                 Outcome::default()
             }
@@ -102,6 +104,7 @@ fn apply(
             edit.apply_to(file);
             file.clone()
         })?;
+        state.set_clear_requested(file.clear_requested);
         state.set_pins(file.pins);
     }
     let send_focus_back = match outcome.focus {

@@ -36,8 +36,10 @@ pub fn run(subcommand: &str) -> Result<(), Box<dyn Error>> {
         }
         "clear" => {
             let env = PluginEnv::from_process()?;
-            clear::clear(&env)?;
-            println!("cleared the pins of this tab");
+            match clear::clear(&env, &HerdrCli::new(&env))? {
+                clear::Cleared::AskedInPinPane => println!("the pin pane asks to confirm"),
+                clear::Cleared::NoPins => println!("this tab has no pins"),
+            }
             Ok(())
         }
         "view" => {

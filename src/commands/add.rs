@@ -33,6 +33,9 @@ pub fn add(
         if file.work_pane_id.is_none() {
             file.work_pane_id = env.pane_id.clone();
         }
+        // A request that got no answer, for example because the pin pane was
+        // closed, must not ask again after a new pin.
+        file.clear_requested = false;
         file.append(lines, env.pane_id.clone(), created_at)
     })?;
     let opened_pane_id = if herdr.pin_panes_in_tab(tab_id)?.is_empty() {

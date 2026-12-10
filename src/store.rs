@@ -19,6 +19,10 @@ pub struct PinFile {
     /// came from; `add` stores the pane it ran in when none is stored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work_pane_id: Option<String>,
+    /// `clear` asked to remove all pins, and the viewer has not asked the
+    /// user yet or waits for the answer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub clear_requested: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,9 +157,10 @@ impl PinFile {
         self.pins.len() != count_before
     }
 
-    /// Removes all pins. The stored work pane stays.
+    /// Removes all pins and ends a clear request. The stored work pane stays.
     pub fn clear(&mut self) {
         self.pins.clear();
+        self.clear_requested = false;
     }
 }
 

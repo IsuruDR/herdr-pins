@@ -164,7 +164,7 @@ The pin pane opens on the right and shows the three lines. You continue to type 
 | Remove the mark | Click that first row again |
 | Use the keyboard in the pin pane | Press `prefix+f` |
 | Go back to your pane | Press Esc |
-| Remove all pins of the tab | Press `prefix+shift+a` |
+| Remove all pins of the tab | Press `prefix+shift+a`. The pin pane asks `Clear all 5 pins?`. Press `y` for yes. Any other key or a click is no |
 
 One selection makes one pin, with one check box. For two pins, select and pin two times. To check off items one at a time, pin each item as its own pin. A selection in copy mode works too.
 

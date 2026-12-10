@@ -125,6 +125,7 @@ The pin file keeps the text as it came from the clipboard. All layout is done at
 | Click on a body row | Move the cursor to the pin, return the focus |
 
 - `Edit::ToggleMark { pin_id }`.
+- Clear with a confirmation: the `clear` action removes nothing. It sets `clear_requested` in the pin file and moves the focus to the pin pane. If the pane is closed, it opens the pane first. The viewer shows `Clear all N pins? y = yes, other key = no` in the first row. `y` removes all pins, and the pane closes. Any other key or a click cancels. In both cases the focus returns to the work pane. A new pin ends a request that got no answer.
 - `terminal.rs` draws all rows of a marked pin dim, and a thin bar in a base colour of the terminal theme at the left of each row of the pin under the cursor. The bar has a column of its own at the left edge of the pane, and the rows start after it.
 
 ### Other files

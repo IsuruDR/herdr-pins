@@ -2,7 +2,7 @@
 //! changes the cursor or the scroll offset, and returns the change to the pin
 //! file and where the focus goes. The caller runs both.
 
-use super::draw::{self, PaneSize, Row, RowTarget};
+use super::draw::{self, PaneSize, Row, RowKind, RowTarget};
 use crate::store::{Pin, PinFile};
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, MouseButton, MouseEvent, MouseEventKind};
 
@@ -12,8 +12,16 @@ pub const WHEEL_ROWS: usize = 3;
 /// A change to the pin file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Edit {
-    ToggleMark { pin_id: u64 },
-    Unpin { pin_id: u64 },
+    ToggleMark {
+        pin_id: u64,
+    },
+    Unpin {
+        pin_id: u64,
+    },
+    /// The user said yes to the clear request.
+    ClearAll,
+    /// The user said no to the clear request.
+    CancelClear,
 }
 
 impl Edit {
@@ -26,6 +34,8 @@ impl Edit {
             Edit::Unpin { pin_id } => {
                 file.unpin(pin_id);
             }
+            Edit::ClearAll => file.clear(),
+            Edit::CancelClear => file.clear_requested = false,
         }
     }
 }
@@ -61,6 +71,9 @@ pub struct ViewerState {
     cursor: Option<usize>,
     scroll: usize,
     size: PaneSize,
+    /// `clear` asked to remove all pins: the viewer shows the question, and
+    /// the next key or click is the answer.
+    clear_requested: bool,
 }
 
 impl ViewerState {
@@ -70,6 +83,7 @@ impl ViewerState {
             cursor: None,
             scroll: 0,
             size,
+            clear_requested: false,
         };
         state.set_pins(pins);
         state
@@ -91,8 +105,51 @@ impl ViewerState {
         self.size
     }
 
+    pub fn clear_requested(&self) -> bool {
+        self.clear_requested
+    }
+
+    pub fn set_clear_requested(&mut self, clear_requested: bool) {
+        self.clear_requested = clear_requested;
+    }
+
+    /// The rows on the screen. While a clear request waits for its answer,
+    /// the question takes the first row and the pins follow.
     pub fn visible_rows(&self) -> Vec<Row> {
-        draw::draw(&self.pins, self.cursor, self.scroll, self.size)
+        if !self.clear_requested {
+            return draw::draw(&self.pins, self.cursor, self.scroll, self.size);
+        }
+        let pins_area = PaneSize {
+            width: self.size.width,
+            height: self.size.height.saturating_sub(1),
+        };
+        let mut rows = vec![self.clear_question()];
+        rows.extend(draw::draw(&self.pins, self.cursor, self.scroll, pins_area));
+        rows
+    }
+
+    fn clear_question(&self) -> Row {
+        let count = self.pins.len();
+        let pins = if count == 1 { "pin" } else { "pins" };
+        Row {
+            text: format!("Clear all {count} {pins}? y = yes, other key = no"),
+            kind: RowKind::Prompt,
+            target: RowTarget::Gap,
+        }
+    }
+
+    /// The next key or click after a clear request is its answer: only `y`
+    /// removes the pins. The focus goes back to the work pane in both cases.
+    fn answer_clear_request(confirmed: bool) -> Outcome {
+        Outcome {
+            edit: Some(if confirmed {
+                Edit::ClearAll
+            } else {
+                Edit::CancelClear
+            }),
+            focus: FocusAfter::WorkPane,
+            close_pane: false,
+        }
     }
 
     /// Takes the newest pins. The cursor stays on the same pin when that pin
@@ -130,6 +187,9 @@ impl ViewerState {
     pub fn handle_key(&mut self, key: KeyEvent) -> Outcome {
         if key.kind == KeyEventKind::Release {
             return Outcome::default();
+        }
+        if self.clear_requested {
+            return Self::answer_clear_request(key.code == KeyCode::Char('y'));
         }
         match key.code {
             KeyCode::Up | KeyCode::Char('k') => {
@@ -170,15 +230,18 @@ impl ViewerState {
     /// other events change nothing.
     pub fn handle_mouse(&mut self, mouse: MouseEvent) -> Outcome {
         match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) if self.clear_requested => {
+                Self::answer_clear_request(false)
+            }
             MouseEventKind::Down(MouseButton::Left) => self.click(usize::from(mouse.row)),
             MouseEventKind::ScrollUp => {
                 self.scroll = self.scroll.saturating_sub(WHEEL_ROWS);
-                Self::after_wheel()
+                self.after_wheel()
             }
             MouseEventKind::ScrollDown => {
                 self.scroll += WHEEL_ROWS;
                 self.clamp_scroll();
-                Self::after_wheel()
+                self.after_wheel()
             }
             _ => Outcome::default(),
         }
@@ -209,7 +272,11 @@ impl ViewerState {
 
     /// A wheel turn over the pin pane can move the focus there. The caller
     /// checks which pane has the focus before it sends the focus back.
-    fn after_wheel() -> Outcome {
+    fn after_wheel(&self) -> Outcome {
+        if self.clear_requested {
+            // The question waits for its answer, so the focus stays here.
+            return Outcome::default();
+        }
         Outcome {
             edit: None,
             focus: FocusAfter::WorkPaneIfPinPaneFocused,
@@ -608,5 +675,66 @@ mod tests {
         assert_eq!(released, Outcome::default());
         assert_eq!(state.cursor(), at(0));
         assert_eq!(state.scroll(), 0);
+    }
+
+    #[test]
+    fn clear_request_shows_the_question_above_the_pins_and_only_y_clears() {
+        let mut state = two_pins();
+        state.set_clear_requested(true);
+
+        let rows = state.visible_rows();
+        assert_eq!(rows[0].text, "Clear all 2 pins? y = yes, other key = no");
+        assert_eq!(rows[0].kind, RowKind::Prompt);
+        assert_eq!(rows[1].text, "[ ] a");
+
+        let answer = |edit| Outcome {
+            edit: Some(edit),
+            focus: FocusAfter::WorkPane,
+            close_pane: false,
+        };
+        assert_eq!(
+            press(&mut state, KeyCode::Char('y')),
+            answer(Edit::ClearAll)
+        );
+        // `x` and `q` are answers too: they do not unpin and do not close.
+        assert_eq!(
+            press(&mut state, KeyCode::Char('x')),
+            answer(Edit::CancelClear)
+        );
+        assert_eq!(
+            press(&mut state, KeyCode::Char('q')),
+            answer(Edit::CancelClear)
+        );
+        // A click on the check box row of pin 1 is a no, and marks nothing.
+        assert_eq!(click(&mut state, 1), answer(Edit::CancelClear));
+    }
+
+    #[test]
+    fn clear_answers_change_the_pin_file() {
+        let mut file = PinFile::default();
+        file.append(lines_from_text("a"), None, "t".into());
+        file.clear_requested = true;
+
+        let mut cancelled = file.clone();
+        Edit::CancelClear.apply_to(&mut cancelled);
+        assert_eq!(cancelled.pins.len(), 1);
+        assert!(!cancelled.clear_requested);
+
+        Edit::ClearAll.apply_to(&mut file);
+        assert!(file.pins.is_empty());
+        assert!(!file.clear_requested);
+    }
+
+    #[test]
+    fn question_for_one_pin_uses_the_singular_and_takes_one_row_of_the_pane() {
+        // 7 rows of pin text in a pane 3 high: the question and 2 pin rows.
+        let mut state = viewer(&["a\nb\nc\nd\ne\nf\ng"], 3);
+        state.set_clear_requested(true);
+
+        let rows = state.visible_rows();
+
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0].text, "Clear all 1 pin? y = yes, other key = no");
+        assert_eq!(rows[2].text, "    b");
     }
 }
