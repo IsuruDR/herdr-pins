@@ -1,19 +1,18 @@
 //! Raw mode, the alternate screen, mouse capture, and drawing rows. The
 //! terminal is restored when `Screen` drops, also after a panic.
 
-use super::draw::{PaneSize, RowKind};
+use super::draw::{self, PaneSize, RowKind};
 use super::state::ViewerState;
-use super::wrap;
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
-use crossterm::style::{Attribute, Color, Print, SetAttribute, SetBackgroundColor};
+use crossterm::style::{Attribute, Color, Print, SetAttribute, SetForegroundColor};
 use crossterm::terminal::{self, ClearType};
 use crossterm::{cursor, execute, queue};
 use std::io::{self, Stdout, Write};
 
-/// The background of the pin under the cursor: "bright black" of the 16 base
-/// colours, which the terminal theme sets, so it is a muted grey in a dark
-/// theme and in a light theme.
-const CURSOR_BACKGROUND: Color = Color::DarkGrey;
+/// The bar beside each row of the pin under the cursor: a thin block in a
+/// base colour, which the terminal theme sets.
+const CURSOR_BAR: &str = "\u{258e}";
+const CURSOR_BAR_COLOR: Color = Color::Blue;
 
 pub struct Screen {
     out: Stdout,
@@ -64,8 +63,15 @@ impl Screen {
                         queue!(self.out, SetAttribute(Attribute::Dim))?;
                     }
                     if under_cursor {
-                        queue!(self.out, SetBackgroundColor(CURSOR_BACKGROUND))?;
-                        text = wrap::pad_to_width(&text, usize::from(size.width));
+                        let (check_box, content) = draw::split_at_cursor_bar(&text);
+                        queue!(
+                            self.out,
+                            Print(check_box),
+                            SetForegroundColor(CURSOR_BAR_COLOR),
+                            Print(CURSOR_BAR),
+                            SetForegroundColor(Color::Reset)
+                        )?;
+                        text = content;
                     }
                 }
                 RowKind::Gap => {}
