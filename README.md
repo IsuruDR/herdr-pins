@@ -183,7 +183,7 @@ Keys in the pin pane, after `prefix+f`:
 | Click on the other rows of a pin | Move the cursor to that pin, then send the focus back |
 | Mouse wheel | Scroll the pins. Use it to read a pin that is taller than the pane. If the wheel moved the focus to the pin pane, the focus goes back |
 
-A marked pin shows `[x]` and all its text is dim. The pin under the cursor has a thin bar at the left of its text. One empty row separates two pins. When you remove the last pin, the pin pane closes.
+A marked pin shows `[x]` and all its text is dim. The pin under the cursor has a thin bar at the left edge of the pane. One empty row separates two pins. When you remove the last pin, the pin pane closes.
 
 ## What stays, and where
 

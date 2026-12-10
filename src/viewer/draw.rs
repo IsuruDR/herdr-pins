@@ -9,20 +9,6 @@ use crate::store::Pin;
 /// Columns of the check box column in front of the text of a pin.
 const CHECK_BOX_WIDTH: usize = 4;
 
-/// The column of the cursor bar: the last column of the check box area, which
-/// is a space on every row of a pin.
-const CURSOR_BAR_COLUMN: usize = CHECK_BOX_WIDTH - 1;
-
-/// The parts of a pin row on each side of the cursor bar column: the check
-/// box area before it, and the content after it. A row that ends before the
-/// column, such as an empty body row, is filled with spaces up to it.
-pub fn split_at_cursor_bar(row_text: &str) -> (String, String) {
-    let mut characters = row_text.chars();
-    let check_box: String = characters.by_ref().take(CURSOR_BAR_COLUMN).collect();
-    let content: String = characters.skip(1).collect();
-    (format!("{check_box:<CURSOR_BAR_COLUMN$}"), content)
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PaneSize {
     pub width: u16,
@@ -320,18 +306,5 @@ mod tests {
 
         // Width 0 gives a content width of 1 column.
         assert_eq!(texts(&rows_of(&["ab"], 0)), ["[ ] a", "    b"]);
-    }
-
-    #[test]
-    fn cursor_bar_column_splits_a_check_box_row_a_body_row_and_an_empty_row() {
-        assert_eq!(
-            split_at_cursor_bar("[ ] alpha"),
-            ("[ ]".to_string(), "alpha".to_string())
-        );
-        assert_eq!(
-            split_at_cursor_bar("    beta"),
-            ("   ".to_string(), "beta".to_string())
-        );
-        assert_eq!(split_at_cursor_bar(""), ("   ".to_string(), String::new()));
     }
 }

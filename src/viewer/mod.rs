@@ -14,7 +14,6 @@ use crate::env::PluginEnv;
 use crate::herdr::{Herdr, ResizeDirection};
 use crate::store::PinStore;
 use crossterm::event::{self, Event, MouseEventKind};
-use draw::PaneSize;
 use notify::{RecursiveMode, Watcher};
 use state::{FocusAfter, Outcome, ViewerState};
 use std::error::Error;
@@ -75,7 +74,7 @@ pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
             Input::Terminal(Event::Mouse(mouse)) if mouse.kind == MouseEventKind::Moved => continue,
             Input::Terminal(Event::Mouse(mouse)) => state.handle_mouse(mouse),
             Input::Terminal(Event::Resize(width, height)) => {
-                state.resize(PaneSize { width, height });
+                state.resize(terminal::rows_area(width, height));
                 Outcome::default()
             }
             Input::Terminal(_) => Outcome::default(),
@@ -169,6 +168,7 @@ mod tests {
     use crate::herdr::PaneEntry;
     use crate::herdr::fake::FakeHerdr;
     use crate::store::lines_from_text;
+    use crate::viewer::draw::PaneSize;
     use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
     /// A store with pin 1 (lines a, b) and a viewer state over it.

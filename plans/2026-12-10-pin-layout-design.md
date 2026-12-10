@@ -125,7 +125,7 @@ The pin file keeps the text as it came from the clipboard. All layout is done at
 | Click on a body row | Move the cursor to the pin, return the focus |
 
 - `Edit::ToggleMark { pin_id }`.
-- `terminal.rs` draws all rows of a marked pin dim, and a thin bar in a base colour of the terminal theme beside each row of the pin under the cursor, in the last column of the check box area.
+- `terminal.rs` draws all rows of a marked pin dim, and a thin bar in a base colour of the terminal theme at the left of each row of the pin under the cursor. The bar has a column of its own at the left edge of the pane, and the rows start after it.
 
 ### Other files
 
