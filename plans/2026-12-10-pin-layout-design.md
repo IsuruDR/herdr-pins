@@ -120,11 +120,12 @@ The pin file keeps the text as it came from the clipboard. All layout is done at
 | Space | Mark or unmark the pin under the cursor |
 | `x` | Remove the pin under the cursor |
 | Esc | Return the focus to the work pane |
+| `q` | Close the pin pane and keep the pins, return the focus to the work pane |
 | Click on a check box row | Move the cursor to the pin, mark or unmark it, return the focus |
 | Click on a body row | Move the cursor to the pin, return the focus |
 
 - `Edit::ToggleMark { pin_id }`.
-- `terminal.rs` draws all rows of a marked pin dim, and all rows of the pin under the cursor in reverse.
+- `terminal.rs` draws all rows of a marked pin dim, and all rows of the pin under the cursor on a grey background: the "bright black" base colour, which the terminal theme sets.
 
 ### Other files
 

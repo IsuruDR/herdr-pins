@@ -5,10 +5,15 @@ use super::draw::{PaneSize, RowKind};
 use super::state::ViewerState;
 use super::wrap;
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
-use crossterm::style::{Attribute, Print, SetAttribute};
+use crossterm::style::{Attribute, Color, Print, SetAttribute, SetBackgroundColor};
 use crossterm::terminal::{self, ClearType};
 use crossterm::{cursor, execute, queue};
 use std::io::{self, Stdout, Write};
+
+/// The background of the pin under the cursor: "bright black" of the 16 base
+/// colours, which the terminal theme sets, so it is a muted grey in a dark
+/// theme and in a light theme.
+const CURSOR_BACKGROUND: Color = Color::DarkGrey;
 
 pub struct Screen {
     out: Stdout,
@@ -59,7 +64,7 @@ impl Screen {
                         queue!(self.out, SetAttribute(Attribute::Dim))?;
                     }
                     if under_cursor {
-                        queue!(self.out, SetAttribute(Attribute::Reverse))?;
+                        queue!(self.out, SetBackgroundColor(CURSOR_BACKGROUND))?;
                         text = wrap::pad_to_width(&text, usize::from(size.width));
                     }
                 }

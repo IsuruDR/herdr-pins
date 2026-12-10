@@ -1,6 +1,6 @@
 //! `view`: the pin pane. Draws the pins of the tab, redraws when the pin file
-//! changes, and reacts to keys and the mouse. Exits when the tab has no pins,
-//! and Herdr then closes the pane.
+//! changes, and reacts to keys and the mouse. Exits when the tab has no pins
+//! or on `q`, and Herdr then closes the pane.
 
 pub mod blocks;
 pub mod draw;
@@ -81,7 +81,7 @@ pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
             Input::Terminal(_) => Outcome::default(),
         };
         apply(outcome, &mut state, &store, herdr, env.pane_id.as_deref())?;
-        if state.pins().is_empty() {
+        if outcome.close_pane || state.pins().is_empty() {
             break;
         }
         screen.render(&state)?;
@@ -265,6 +265,7 @@ mod tests {
         let wheel = Outcome {
             edit: None,
             focus: FocusAfter::WorkPaneIfPinPaneFocused,
+            close_pane: false,
         };
 
         let pin_pane_focused = FakeHerdr {

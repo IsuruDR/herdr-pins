@@ -178,11 +178,12 @@ Keys in the pin pane, after `prefix+f`:
 | Space | Mark or unmark the pin under the cursor |
 | `x` | Remove the pin under the cursor |
 | Esc | Send the focus back to the pane you came from |
+| `q` | Close the pin pane and keep the pins. The next `prefix+a` opens the pane again with them |
 | Click on the first row of a pin (the row with the box) | Mark or unmark that pin, then send the focus back |
 | Click on the other rows of a pin | Move the cursor to that pin, then send the focus back |
 | Mouse wheel | Scroll the pins. Use it to read a pin that is taller than the pane. If the wheel moved the focus to the pin pane, the focus goes back |
 
-A marked pin shows `[x]` and all its text is dim. One empty row separates two pins. When you remove the last pin, the pin pane closes.
+A marked pin shows `[x]` and all its text is dim. The pin under the cursor has a grey background. One empty row separates two pins. When you remove the last pin, the pin pane closes.
 
 ## What stays, and where
 

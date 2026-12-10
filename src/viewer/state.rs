@@ -49,6 +49,9 @@ pub enum FocusAfter {
 pub struct Outcome {
     pub edit: Option<Edit>,
     pub focus: FocusAfter,
+    /// The viewer exits and Herdr closes the pin pane. The pins stay in the
+    /// pin file, so the next `add` shows them again.
+    pub close_pane: bool,
 }
 
 #[derive(Debug)]
@@ -139,7 +142,7 @@ impl ViewerState {
             }
             KeyCode::Char(' ') => Outcome {
                 edit: self.cursor.and_then(|cursor| self.toggle_edit(cursor)),
-                focus: FocusAfter::Stays,
+                ..Outcome::default()
             },
             KeyCode::Char('x') => Outcome {
                 edit: self
@@ -147,10 +150,16 @@ impl ViewerState {
                     .and_then(|pin_index| self.pins.get(pin_index))
                     .map(|pin| Edit::Unpin { pin_id: pin.id }),
                 focus: FocusAfter::Stays,
+                close_pane: false,
             },
             KeyCode::Esc => Outcome {
-                edit: None,
                 focus: FocusAfter::WorkPane,
+                ..Outcome::default()
+            },
+            KeyCode::Char('q') => Outcome {
+                focus: FocusAfter::WorkPane,
+                close_pane: true,
+                ..Outcome::default()
             },
             _ => Outcome::default(),
         }
@@ -194,6 +203,7 @@ impl ViewerState {
         Outcome {
             edit,
             focus: FocusAfter::WorkPane,
+            close_pane: false,
         }
     }
 
@@ -203,6 +213,7 @@ impl ViewerState {
         Outcome {
             edit: None,
             focus: FocusAfter::WorkPaneIfPinPaneFocused,
+            close_pane: false,
         }
     }
 
@@ -339,7 +350,8 @@ mod tests {
             outcome,
             Outcome {
                 edit: Some(Edit::ToggleMark { pin_id: 2 }),
-                focus: FocusAfter::Stays
+                focus: FocusAfter::Stays,
+                close_pane: false,
             }
         );
     }
@@ -362,10 +374,26 @@ mod tests {
             press(&mut state, KeyCode::Esc),
             Outcome {
                 edit: None,
-                focus: FocusAfter::WorkPane
+                focus: FocusAfter::WorkPane,
+                close_pane: false,
             }
         );
-        assert_eq!(press(&mut state, KeyCode::Char('q')), Outcome::default());
+        assert_eq!(press(&mut state, KeyCode::Char('z')), Outcome::default());
+    }
+
+    #[test]
+    fn q_asks_to_close_the_pane_and_return_the_focus_and_keeps_the_pins() {
+        let mut state = two_pins();
+
+        assert_eq!(
+            press(&mut state, KeyCode::Char('q')),
+            Outcome {
+                edit: None,
+                focus: FocusAfter::WorkPane,
+                close_pane: true,
+            }
+        );
+        assert_eq!(state.pins().len(), 2);
     }
 
     #[test]
@@ -505,7 +533,8 @@ mod tests {
             outcome,
             Outcome {
                 edit: Some(Edit::ToggleMark { pin_id: 2 }),
-                focus: FocusAfter::WorkPane
+                focus: FocusAfter::WorkPane,
+                close_pane: false,
             }
         );
         assert_eq!(state.cursor(), at(1));
@@ -518,6 +547,7 @@ mod tests {
         let only_focus = Outcome {
             edit: None,
             focus: FocusAfter::WorkPane,
+            close_pane: false,
         };
 
         assert_eq!(click(&mut state, 3), only_focus);
@@ -548,6 +578,7 @@ mod tests {
         let focus_check = Outcome {
             edit: None,
             focus: FocusAfter::WorkPaneIfPinPaneFocused,
+            close_pane: false,
         };
 
         assert_eq!(
