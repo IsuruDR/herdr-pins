@@ -2,7 +2,7 @@
 //! changes the cursor or the scroll offset, and returns the change to the pin
 //! file and where the focus goes. The caller runs both.
 
-use super::draw::{self, LinePos, PaneSize, Row, RowTarget};
+use super::draw::{self, PaneSize, Row, RowTarget};
 use crate::store::{Pin, PinFile};
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, MouseButton, MouseEvent, MouseEventKind};
 
@@ -12,7 +12,7 @@ pub const WHEEL_ROWS: usize = 3;
 /// A change to the pin file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Edit {
-    ToggleMark { pin_id: u64, line_index: usize },
+    ToggleMark { pin_id: u64 },
     Unpin { pin_id: u64 },
 }
 
@@ -20,8 +20,8 @@ impl Edit {
     /// Applies the edit. A pin that another writer removed first is not an error.
     pub fn apply_to(self, file: &mut PinFile) {
         match self {
-            Edit::ToggleMark { pin_id, line_index } => {
-                file.toggle_mark(pin_id, line_index);
+            Edit::ToggleMark { pin_id } => {
+                file.toggle_mark(pin_id);
             }
             Edit::Unpin { pin_id } => {
                 file.unpin(pin_id);
@@ -54,7 +54,8 @@ pub struct Outcome {
 #[derive(Debug)]
 pub struct ViewerState {
     pins: Vec<Pin>,
-    cursor: Option<LinePos>,
+    /// The index of the pin under the cursor. None only when there are no pins.
+    cursor: Option<usize>,
     scroll: usize,
     size: PaneSize,
 }
@@ -75,7 +76,7 @@ impl ViewerState {
         &self.pins
     }
 
-    pub fn cursor(&self) -> Option<LinePos> {
+    pub fn cursor(&self) -> Option<usize> {
         self.cursor
     }
 
@@ -92,36 +93,29 @@ impl ViewerState {
     }
 
     /// Takes the newest pins. The cursor stays on the same pin when that pin
-    /// still exists, else it moves to the next pin.
+    /// still exists, else it keeps its index, cut to the last pin.
     pub fn set_pins(&mut self, pins: Vec<Pin>) {
-        let previous = self
-            .cursor
-            .and_then(|cursor| Some((self.pins.get(cursor.pin_index)?.id, cursor)));
+        let previous_cursor = self.cursor;
+        let previous_pin_id = previous_cursor
+            .and_then(|pin_index| self.pins.get(pin_index))
+            .map(|pin| pin.id);
         self.pins = pins;
-        let positions = line_positions(&self.pins);
-        self.cursor = match previous {
-            Some((pin_id, cursor)) => self
-                .pins
-                .iter()
-                .position(|pin| pin.id == pin_id)
-                .and_then(|pin_index| {
-                    positions
-                        .iter()
-                        .filter(|position| position.pin_index == pin_index)
-                        .take_while(|position| position.line_index <= cursor.line_index)
-                        .last()
-                        .copied()
-                })
-                .or_else(|| {
-                    positions
-                        .iter()
-                        .find(|position| position.pin_index >= cursor.pin_index)
-                        .copied()
-                })
-                .or_else(|| positions.last().copied()),
-            None => positions.first().copied(),
-        };
+        self.cursor = self.cursor_after_new_pins(previous_cursor, previous_pin_id);
         self.clamp_scroll();
+    }
+
+    /// The index of the pin with the previous id, else the previous index cut
+    /// to the last pin, else the first pin. None when there are no pins.
+    fn cursor_after_new_pins(
+        &self,
+        previous_cursor: Option<usize>,
+        previous_pin_id: Option<u64>,
+    ) -> Option<usize> {
+        let last_pin = self.pins.len().checked_sub(1)?;
+        let same_pin =
+            previous_pin_id.and_then(|pin_id| self.pins.iter().position(|pin| pin.id == pin_id));
+        let same_index = previous_cursor.map(|pin_index| pin_index.min(last_pin));
+        Some(same_pin.or(same_index).unwrap_or(0))
     }
 
     pub fn resize(&mut self, size: PaneSize) {
@@ -150,7 +144,7 @@ impl ViewerState {
             KeyCode::Char('x') => Outcome {
                 edit: self
                     .cursor
-                    .and_then(|cursor| self.pins.get(cursor.pin_index))
+                    .and_then(|pin_index| self.pins.get(pin_index))
                     .map(|pin| Edit::Unpin { pin_id: pin.id }),
                 focus: FocusAfter::Stays,
             },
@@ -181,16 +175,21 @@ impl ViewerState {
         }
     }
 
-    /// Herdr moved the focus here on the click. A click on a line marks or
-    /// unmarks it; every click sends the focus back.
+    /// Herdr moved the focus here on the click. A click on a check box marks
+    /// or unmarks its pin, a click on a pin moves the cursor to it, and every
+    /// click sends the focus back.
     fn click(&mut self, screen_row: usize) -> Outcome {
         let target = self.visible_rows().get(screen_row).map(|row| row.target);
         let edit = match target {
-            Some(RowTarget::Line(position)) => {
-                self.cursor = Some(position);
-                self.toggle_edit(position)
+            Some(RowTarget::CheckBox { pin_index }) => {
+                self.cursor = Some(pin_index);
+                self.toggle_edit(pin_index)
             }
-            Some(RowTarget::Header { .. }) | None => None,
+            Some(RowTarget::Body { pin_index }) => {
+                self.cursor = Some(pin_index);
+                None
+            }
+            Some(RowTarget::Gap) | None => None,
         };
         Outcome {
             edit,
@@ -207,52 +206,40 @@ impl ViewerState {
         }
     }
 
-    fn toggle_edit(&self, position: LinePos) -> Option<Edit> {
+    fn toggle_edit(&self, pin_index: usize) -> Option<Edit> {
         self.pins
-            .get(position.pin_index)
-            .map(|pin| Edit::ToggleMark {
-                pin_id: pin.id,
-                line_index: position.line_index,
-            })
+            .get(pin_index)
+            .map(|pin| Edit::ToggleMark { pin_id: pin.id })
     }
 
+    /// Moves the cursor `step` pins, held between the first and the last pin.
     fn move_cursor(&mut self, step: isize) {
-        let positions = line_positions(&self.pins);
-        let current = self
+        let last_pin = self.pins.len().saturating_sub(1);
+        self.cursor = self
             .cursor
-            .and_then(|cursor| positions.iter().position(|position| *position == cursor));
-        self.cursor = match current {
-            Some(index) => positions
-                .get(index.saturating_add_signed(step).min(positions.len() - 1))
-                .copied(),
-            None => positions.first().copied(),
-        };
+            .map(|pin_index| pin_index.saturating_add_signed(step).min(last_pin));
         self.scroll_to_cursor();
     }
 
-    /// Scrolls so the first row of the cursor line is visible. On the first
-    /// line of a pin, the header shows too.
+    /// Scrolls so the first row of the cursor pin is visible, and shows as
+    /// much of the pin below it as fits.
     fn scroll_to_cursor(&mut self) {
         let Some(cursor) = self.cursor else {
             return;
         };
         let rows = draw::layout_rows(&self.pins, Some(cursor), self.size.width);
-        let Some(row) = rows
-            .iter()
-            .position(|row| row.target == RowTarget::Line(cursor))
-        else {
+        let is_cursor_row = |row: &Row| pin_index_of(row.target) == Some(cursor);
+        let (Some(first_row), Some(last_row)) = (
+            rows.iter().position(is_cursor_row),
+            rows.iter().rposition(is_cursor_row),
+        ) else {
             return;
         };
         let height = usize::from(self.size.height).max(1);
-        let top = if cursor.line_index == 0 {
-            row.saturating_sub(1)
-        } else {
-            row
-        };
-        if top < self.scroll {
-            self.scroll = top;
-        } else if row >= self.scroll + height {
-            self.scroll = row + 1 - height;
+        if first_row < self.scroll {
+            self.scroll = first_row;
+        } else if last_row >= self.scroll + height {
+            self.scroll = first_row.min(last_row + 1 - height);
         }
     }
 
@@ -263,23 +250,18 @@ impl ViewerState {
     }
 }
 
-/// Every line of every pin, in screen order.
-fn line_positions(pins: &[Pin]) -> Vec<LinePos> {
-    pins.iter()
-        .enumerate()
-        .flat_map(|(pin_index, pin)| {
-            (0..pin.lines.len()).map(move |line_index| LinePos {
-                pin_index,
-                line_index,
-            })
-        })
-        .collect()
+/// The pin that a row belongs to. A gap row belongs to no pin.
+fn pin_index_of(target: RowTarget) -> Option<usize> {
+    match target {
+        RowTarget::CheckBox { pin_index } | RowTarget::Body { pin_index } => Some(pin_index),
+        RowTarget::Gap => None,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::{PinLine, lines_from_text};
+    use crate::store::lines_from_text;
     use crossterm::event::KeyModifiers;
 
     fn pin(id: u64, text: &str) -> Pin {
@@ -288,10 +270,12 @@ mod tests {
             created_at: "t".into(),
             source_pane_id: None,
             lines: lines_from_text(text),
+            marked: false,
         }
     }
 
-    /// Pin 1 with lines a, b. Pin 2 with line c. Pane 20 wide, 10 high.
+    /// Pin 1 with lines a, b. Pin 2 with line c. Pane 20 wide, 10 high. The
+    /// rows are `[ ] a`, `    b`, a gap and `[ ] c`.
     fn two_pins() -> ViewerState {
         ViewerState::new(
             vec![pin(1, "a\nb"), pin(2, "c")],
@@ -302,43 +286,50 @@ mod tests {
         )
     }
 
+    /// Pins with ids 1, 2, ... in a pane 20 wide and `height` high.
+    fn viewer(pin_texts: &[&str], height: u16) -> ViewerState {
+        ViewerState::new(pins(pin_texts), PaneSize { width: 20, height })
+    }
+
+    fn pins(pin_texts: &[&str]) -> Vec<Pin> {
+        (1..)
+            .zip(pin_texts)
+            .map(|(id, text)| pin(id, text))
+            .collect()
+    }
+
     fn press(state: &mut ViewerState, code: KeyCode) -> Outcome {
         state.handle_key(KeyEvent::new(code, KeyModifiers::NONE))
     }
 
-    fn at(pin_index: usize, line_index: usize) -> Option<LinePos> {
-        Some(LinePos {
-            pin_index,
-            line_index,
-        })
+    fn at(pin_index: usize) -> Option<usize> {
+        Some(pin_index)
     }
 
     #[test]
-    fn down_and_j_move_across_pins_and_stop_at_the_last_line() {
+    fn down_and_j_move_from_pin_to_pin_and_stop_at_the_last_pin() {
         let mut state = two_pins();
-        assert_eq!(state.cursor(), at(0, 0));
+        assert_eq!(state.cursor(), at(0));
 
         press(&mut state, KeyCode::Down);
-        assert_eq!(state.cursor(), at(0, 1));
+        assert_eq!(state.cursor(), at(1));
         press(&mut state, KeyCode::Char('j'));
-        assert_eq!(state.cursor(), at(1, 0));
-        press(&mut state, KeyCode::Char('j'));
-        assert_eq!(state.cursor(), at(1, 0));
+        assert_eq!(state.cursor(), at(1));
     }
 
     #[test]
-    fn up_and_k_stop_at_the_first_line() {
+    fn up_and_k_stop_at_the_first_pin() {
         let mut state = two_pins();
         press(&mut state, KeyCode::Down);
 
         press(&mut state, KeyCode::Up);
-        assert_eq!(state.cursor(), at(0, 0));
+        assert_eq!(state.cursor(), at(0));
         press(&mut state, KeyCode::Char('k'));
-        assert_eq!(state.cursor(), at(0, 0));
+        assert_eq!(state.cursor(), at(0));
     }
 
     #[test]
-    fn space_toggles_the_line_under_the_cursor() {
+    fn space_toggles_the_pin_under_the_cursor() {
         let mut state = two_pins();
         press(&mut state, KeyCode::Down);
 
@@ -347,10 +338,7 @@ mod tests {
         assert_eq!(
             outcome,
             Outcome {
-                edit: Some(Edit::ToggleMark {
-                    pin_id: 1,
-                    line_index: 1
-                }),
+                edit: Some(Edit::ToggleMark { pin_id: 2 }),
                 focus: FocusAfter::Stays
             }
         );
@@ -359,7 +347,6 @@ mod tests {
     #[test]
     fn x_unpins_the_pin_under_the_cursor() {
         let mut state = two_pins();
-        press(&mut state, KeyCode::Down);
         press(&mut state, KeyCode::Down);
 
         let outcome = press(&mut state, KeyCode::Char('x'));
@@ -388,58 +375,62 @@ mod tests {
         release.kind = KeyEventKind::Release;
 
         assert_eq!(state.handle_key(release), Outcome::default());
-        assert_eq!(state.cursor(), at(0, 0));
+        assert_eq!(state.cursor(), at(0));
     }
 
     #[test]
-    fn moving_the_cursor_scrolls_to_keep_it_visible() {
-        let mut state = ViewerState::new(
-            vec![pin(1, "a\nb\nc\nd\ne")],
-            PaneSize {
-                width: 20,
-                height: 3,
-            },
-        );
+    fn moving_the_cursor_shows_the_first_row_of_the_pin_and_as_much_of_it_as_fits() {
+        // Rows 0 to 7, gaps at 2 and 5.
+        let mut state = viewer(&["a\nb", "c\nd", "e\nf"], 4);
 
-        for _ in 0..4 {
-            press(&mut state, KeyCode::Down);
-        }
-        assert_eq!(state.cursor(), at(0, 4));
+        press(&mut state, KeyCode::Char('j'));
+        assert_eq!(state.scroll(), 1);
+        press(&mut state, KeyCode::Char('j'));
+        assert_eq!(state.scroll(), 4);
+        press(&mut state, KeyCode::Char('k'));
         assert_eq!(state.scroll(), 3);
+        press(&mut state, KeyCode::Char('k'));
+        assert_eq!(state.scroll(), 0);
 
-        for _ in 0..4 {
-            press(&mut state, KeyCode::Up);
-        }
+        // A pin taller than the pane: its check box row comes first.
+        let mut state = viewer(&["x", "a\nb\nc\nd\ne\nf"], 4);
+
+        press(&mut state, KeyCode::Char('j'));
+        assert_eq!(state.scroll(), 2);
+        assert_eq!(
+            state.visible_rows().first().map(|row| row.target),
+            Some(RowTarget::CheckBox { pin_index: 1 })
+        );
+        press(&mut state, KeyCode::Char('k'));
         assert_eq!(state.scroll(), 0);
     }
 
-    /// A pin of 5 lines is 6 rows (header plus 5 lines). Scroll 3 in a pane of
-    /// height 3 shows the last 3 rows.
+    /// Pins `a` and `b c d e` are 6 rows: `[ ] a`, a gap, then 4 rows.
     #[test]
     fn scroll_never_goes_past_the_last_screenful_of_rows() {
-        let five_lines = || vec![pin(1, "a\nb\nc\nd\ne")];
+        let both_pins = || pins(&["a", "b\nc\nd\ne"]);
         let mut state = ViewerState::new(
-            five_lines(),
+            both_pins(),
             PaneSize {
                 width: 20,
                 height: 3,
             },
         );
-        for _ in 0..4 {
-            press(&mut state, KeyCode::Down);
-        }
+        press(&mut state, KeyCode::Char('j'));
+        assert_eq!(state.scroll(), 2);
+        state.handle_mouse(mouse(MouseEventKind::ScrollDown, 0));
         assert_eq!(state.scroll(), 3);
 
-        // 1 line is 2 rows, which fit in the pane: scroll 3 would draw nothing.
-        state.set_pins(vec![pin(1, "a")]);
+        // 1 row fits in the pane: scroll 3 would draw nothing.
+        state.set_pins(pins(&["a"]));
+        assert_eq!(state.cursor(), at(0));
         assert_eq!(state.scroll(), 0);
-        assert_eq!(state.visible_rows().len(), 2);
+        assert_eq!(state.visible_rows().len(), 1);
 
-        // Back to 6 rows, cursor on the last line, scroll 3 again.
-        state.set_pins(five_lines());
-        for _ in 0..4 {
-            press(&mut state, KeyCode::Down);
-        }
+        // Back to 6 rows and the last screenful.
+        state.set_pins(both_pins());
+        press(&mut state, KeyCode::Char('j'));
+        state.handle_mouse(mouse(MouseEventKind::ScrollDown, 0));
         assert_eq!(state.scroll(), 3);
 
         // Height 5 shows rows 1 to 5. Scroll 3 would leave 2 rows empty at
@@ -453,10 +444,7 @@ mod tests {
         assert_eq!(rows.len(), 5);
         assert_eq!(
             rows.last().map(|row| row.target),
-            Some(RowTarget::Line(LinePos {
-                pin_index: 0,
-                line_index: 4
-            }))
+            Some(RowTarget::Body { pin_index: 1 })
         );
     }
 
@@ -464,17 +452,22 @@ mod tests {
     fn new_pins_keep_the_cursor_on_the_same_pin() {
         let mut state = two_pins();
         press(&mut state, KeyCode::Down);
-        press(&mut state, KeyCode::Down);
-        assert_eq!(state.cursor(), at(1, 0));
+        assert_eq!(state.cursor(), at(1));
 
         state.set_pins(vec![pin(2, "c")]);
-        assert_eq!(state.cursor(), at(0, 0));
+        assert_eq!(state.cursor(), at(0));
 
         state.set_pins(vec![pin(3, "d")]);
-        assert_eq!(state.cursor(), at(0, 0));
+        assert_eq!(state.cursor(), at(0));
 
         state.set_pins(Vec::new());
         assert_eq!(state.cursor(), None);
+
+        // Pin 2 under the cursor goes away: the cursor keeps its index.
+        let mut state = viewer(&["a", "b", "c"], 10);
+        press(&mut state, KeyCode::Down);
+        state.set_pins(vec![pin(1, "a"), pin(3, "c")]);
+        assert_eq!(state.cursor(), at(1));
     }
 
     #[test]
@@ -482,18 +475,8 @@ mod tests {
         let mut file = PinFile::default();
         file.append(lines_from_text("a\nb"), None, "t".into());
 
-        Edit::ToggleMark {
-            pin_id: 1,
-            line_index: 1,
-        }
-        .apply_to(&mut file);
-        assert_eq!(
-            file.pins[0].lines[1],
-            PinLine {
-                text: "b".into(),
-                marked: true
-            }
-        );
+        Edit::ToggleMark { pin_id: 1 }.apply_to(&mut file);
+        assert!(file.pins[0].marked);
 
         Edit::Unpin { pin_id: 1 }.apply_to(&mut file);
         assert!(file.pins.is_empty());
@@ -513,69 +496,55 @@ mod tests {
     }
 
     #[test]
-    fn click_on_a_line_marks_it_moves_the_cursor_and_returns_the_focus() {
+    fn click_on_a_check_box_marks_the_pin_moves_the_cursor_and_returns_the_focus() {
         let mut state = two_pins();
 
-        let outcome = click(&mut state, 4);
+        let outcome = click(&mut state, 3);
 
         assert_eq!(
             outcome,
             Outcome {
-                edit: Some(Edit::ToggleMark {
-                    pin_id: 2,
-                    line_index: 0
-                }),
+                edit: Some(Edit::ToggleMark { pin_id: 2 }),
                 focus: FocusAfter::WorkPane
             }
         );
-        assert_eq!(state.cursor(), at(1, 0));
+        assert_eq!(state.cursor(), at(1));
     }
 
     #[test]
-    fn click_on_a_header_or_below_the_rows_only_returns_the_focus() {
-        let mut state = two_pins();
+    fn click_on_a_body_row_a_gap_or_below_the_rows_does_not_mark() {
+        // Rows `[ ] a`, a gap, `[ ] b`, `    c`.
+        let mut state = viewer(&["a", "b\nc"], 10);
         let only_focus = Outcome {
             edit: None,
             focus: FocusAfter::WorkPane,
         };
 
-        assert_eq!(click(&mut state, 0), only_focus);
+        assert_eq!(click(&mut state, 3), only_focus);
+        assert_eq!(state.cursor(), at(1));
+
+        assert_eq!(click(&mut state, 1), only_focus);
         assert_eq!(click(&mut state, 9), only_focus);
-        assert_eq!(state.cursor(), at(0, 0));
+        assert_eq!(state.cursor(), at(1));
     }
 
     #[test]
     fn click_counts_rows_from_the_scroll_offset() {
-        let mut state = ViewerState::new(
-            vec![pin(1, "a\nb\nc\nd\ne")],
-            PaneSize {
-                width: 20,
-                height: 3,
-            },
-        );
+        // 7 rows: 5 rows of pin 1, a gap, `[ ] f`.
+        let mut state = viewer(&["a\nb\nc\nd\ne", "f"], 3);
         state.handle_mouse(mouse(MouseEventKind::ScrollDown, 0));
-        assert_eq!(state.scroll(), 3);
+        state.handle_mouse(mouse(MouseEventKind::ScrollDown, 0));
+        assert_eq!(state.scroll(), 4);
 
-        let outcome = click(&mut state, 0);
+        let outcome = click(&mut state, 2);
 
-        assert_eq!(
-            outcome.edit,
-            Some(Edit::ToggleMark {
-                pin_id: 1,
-                line_index: 2
-            })
-        );
+        assert_eq!(outcome.edit, Some(Edit::ToggleMark { pin_id: 2 }));
     }
 
     #[test]
     fn wheel_scrolls_stops_at_both_ends_and_asks_for_a_focus_check() {
-        let mut state = ViewerState::new(
-            vec![pin(1, "a\nb\nc\nd\ne\nf\ng")],
-            PaneSize {
-                width: 20,
-                height: 3,
-            },
-        );
+        // 7 rows in a pane 3 high: the last screenful starts at row 4.
+        let mut state = viewer(&["a\nb\nc\nd\ne\nf\ng"], 3);
         let focus_check = Outcome {
             edit: None,
             focus: FocusAfter::WorkPaneIfPinPaneFocused,
@@ -587,8 +556,9 @@ mod tests {
         );
         assert_eq!(state.scroll(), 3);
         state.handle_mouse(mouse(MouseEventKind::ScrollDown, 0));
-        assert_eq!(state.scroll(), 5);
+        assert_eq!(state.scroll(), 4);
         state.handle_mouse(mouse(MouseEventKind::ScrollUp, 0));
+        assert_eq!(state.scroll(), 1);
         assert_eq!(
             state.handle_mouse(mouse(MouseEventKind::ScrollUp, 0)),
             focus_check
@@ -605,7 +575,7 @@ mod tests {
 
         assert_eq!(moved, Outcome::default());
         assert_eq!(released, Outcome::default());
-        assert_eq!(state.cursor(), at(0, 0));
+        assert_eq!(state.cursor(), at(0));
         assert_eq!(state.scroll(), 0);
     }
 }

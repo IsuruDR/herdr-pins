@@ -3,6 +3,7 @@
 
 use super::draw::{PaneSize, RowKind};
 use super::state::ViewerState;
+use super::wrap;
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use crossterm::style::{Attribute, Print, SetAttribute};
 use crossterm::terminal::{self, ClearType};
@@ -46,8 +47,11 @@ impl Screen {
             };
             let mut text = row.text.clone();
             match row.kind {
-                RowKind::Header => queue!(self.out, SetAttribute(Attribute::Bold))?,
-                RowKind::Line {
+                RowKind::CheckBox {
+                    marked,
+                    under_cursor,
+                }
+                | RowKind::Body {
                     marked,
                     under_cursor,
                 } => {
@@ -56,9 +60,10 @@ impl Screen {
                     }
                     if under_cursor {
                         queue!(self.out, SetAttribute(Attribute::Reverse))?;
-                        text = format!("{text:<width$}", width = usize::from(size.width));
+                        text = wrap::pad_to_width(&text, usize::from(size.width));
                     }
                 }
+                RowKind::Gap => {}
             }
             queue!(self.out, Print(text), SetAttribute(Attribute::Reset))?;
         }

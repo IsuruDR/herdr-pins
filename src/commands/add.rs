@@ -85,13 +85,7 @@ mod tests {
         let pin = &file.pins[0];
         assert_eq!(pin.source_pane_id.as_deref(), Some("w1:p1"));
         assert_eq!(pin.created_at, NOW);
-        assert_eq!(
-            pin.lines
-                .iter()
-                .map(|line| line.text.as_str())
-                .collect::<Vec<_>>(),
-            ["1 drrs-v2", "2 S3 NoSuchKey"]
-        );
+        assert_eq!(pin.lines, ["1 drrs-v2", "2 S3 NoSuchKey"]);
     }
 
     #[test]
@@ -107,14 +101,7 @@ mod tests {
         let added = add(&env, &herdr, || Ok("second".into()), NOW.into()).unwrap();
 
         let file = env.pin_store("w1:t1").unwrap().load().unwrap();
-        assert_eq!(
-            file.pins[0]
-                .lines
-                .iter()
-                .map(|line| line.text.as_str())
-                .collect::<Vec<_>>(),
-            ["first", "f"]
-        );
+        assert_eq!(file.pins[0].lines, ["first", "f"]);
         assert_eq!(added.pin_id, 2);
         assert_eq!(added.opened_pane_id, None);
         assert!(

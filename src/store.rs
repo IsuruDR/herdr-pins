@@ -22,20 +22,65 @@ pub struct PinFile {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "StoredPin")]
 pub struct Pin {
     pub id: u64,
     pub created_at: String,
     /// The pane the text came from. Stored now for the later jump to the original place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_pane_id: Option<String>,
-    pub lines: Vec<PinLine>,
+    pub lines: Vec<String>,
+    /// The pin is done.
+    pub marked: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PinLine {
-    pub text: String,
+/// A pin as the file holds it: in the per-pin format, or in the older
+/// per-line format, where each line has its own mark and the pin has none.
+#[derive(Deserialize)]
+struct StoredPin {
+    id: u64,
+    created_at: String,
     #[serde(default)]
-    pub marked: bool,
+    source_pane_id: Option<String>,
+    lines: Vec<StoredLine>,
+    marked: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StoredLine {
+    Text(String),
+    Marked {
+        text: String,
+        #[serde(default)]
+        marked: bool,
+    },
+}
+
+impl From<StoredPin> for Pin {
+    fn from(stored: StoredPin) -> Self {
+        let marked = stored.marked.unwrap_or_else(|| {
+            !stored.lines.is_empty()
+                && stored
+                    .lines
+                    .iter()
+                    .all(|line| matches!(line, StoredLine::Marked { marked: true, .. }))
+        });
+        let lines = stored
+            .lines
+            .into_iter()
+            .map(|line| match line {
+                StoredLine::Text(text) | StoredLine::Marked { text, .. } => text,
+            })
+            .collect();
+        Self {
+            id: stored.id,
+            created_at: stored.created_at,
+            source_pane_id: stored.source_pane_id,
+            lines,
+            marked,
+        }
+    }
 }
 
 /// The folder name of a Herdr session in the state folder: the socket path of
@@ -57,27 +102,25 @@ pub fn session_key(socket_path: &str) -> String {
 
 /// Splits pinned text into lines. Drops `\r`, spaces at the end of each line,
 /// and blank lines at the start and the end. Blank lines inside stay.
-pub fn lines_from_text(text: &str) -> Vec<PinLine> {
+pub fn lines_from_text(text: &str) -> Vec<String> {
     let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
     let first = lines.iter().position(|line| !line.is_empty());
     let last = lines.iter().rposition(|line| !line.is_empty());
     match (first, last) {
         (Some(first), Some(last)) => lines[first..=last]
             .iter()
-            .map(|text| PinLine {
-                text: (*text).to_string(),
-                marked: false,
-            })
+            .map(|text| (*text).to_string())
             .collect(),
         _ => Vec::new(),
     }
 }
 
 impl PinFile {
-    /// Appends a pin and returns its id: the highest id in the file plus one.
+    /// Appends a pin that is not marked and returns its id: the highest id in
+    /// the file plus one.
     pub fn append(
         &mut self,
-        lines: Vec<PinLine>,
+        lines: Vec<String>,
         source_pane_id: Option<String>,
         created_at: String,
     ) -> u64 {
@@ -87,20 +130,16 @@ impl PinFile {
             created_at,
             source_pane_id,
             lines,
+            marked: false,
         });
         id
     }
 
-    /// Marks or unmarks one line. Returns false when the pin or the line does not exist.
-    pub fn toggle_mark(&mut self, pin_id: u64, line_index: usize) -> bool {
-        let line = self
-            .pins
-            .iter_mut()
-            .find(|pin| pin.id == pin_id)
-            .and_then(|pin| pin.lines.get_mut(line_index));
-        match line {
-            Some(line) => {
-                line.marked = !line.marked;
+    /// Marks or unmarks one pin. Returns false when the pin does not exist.
+    pub fn toggle_mark(&mut self, pin_id: u64) -> bool {
+        match self.pins.iter_mut().find(|pin| pin.id == pin_id) {
+            Some(pin) => {
+                pin.marked = !pin.marked;
                 true
             }
             None => false,
@@ -219,14 +258,8 @@ mod tests {
     use super::*;
     use std::thread;
 
-    fn lines(texts: &[&str]) -> Vec<PinLine> {
-        texts
-            .iter()
-            .map(|text| PinLine {
-                text: (*text).to_string(),
-                marked: false,
-            })
-            .collect()
+    fn lines(texts: &[&str]) -> Vec<String> {
+        texts.iter().map(|text| (*text).to_string()).collect()
     }
 
     fn file_with_pins(count: usize) -> PinFile {
@@ -256,26 +289,20 @@ mod tests {
     fn lines_from_text_trims_blank_edges_and_trailing_spaces() {
         let text = "\n\n  a  \r\nb\n\n c\n\n";
 
-        let texts: Vec<String> = lines_from_text(text)
-            .into_iter()
-            .map(|line| line.text)
-            .collect();
-
-        assert_eq!(texts, ["  a", "b", "", " c"]);
+        assert_eq!(lines_from_text(text), ["  a", "b", "", " c"]);
         assert!(lines_from_text(" \n \n").is_empty());
     }
 
     #[test]
-    fn toggle_mark_flips_one_line_and_reports_a_missing_line() {
-        let mut file = file_with_pins(1);
+    fn toggle_mark_flips_one_pin_and_reports_a_missing_pin() {
+        let mut file = file_with_pins(2);
 
-        assert!(file.toggle_mark(1, 1));
-        assert!(file.pins[0].lines[1].marked);
-        assert!(!file.pins[0].lines[0].marked);
-        assert!(file.toggle_mark(1, 1));
-        assert!(!file.pins[0].lines[1].marked);
-        assert!(!file.toggle_mark(1, 9));
-        assert!(!file.toggle_mark(7, 0));
+        assert!(file.toggle_mark(1));
+        assert!(file.pins[0].marked);
+        assert!(!file.pins[1].marked);
+        assert!(file.toggle_mark(1));
+        assert!(!file.pins[0].marked);
+        assert!(!file.toggle_mark(7));
     }
 
     #[test]
@@ -318,10 +345,35 @@ mod tests {
         assert_eq!(json["pins"][0]["id"], 1);
         assert_eq!(json["pins"][0]["created_at"], "2026-12-08T10:15:00Z");
         assert_eq!(json["pins"][0]["source_pane_id"], "w1:p12");
-        assert_eq!(json["pins"][0]["lines"][0]["text"], "1 drrs-v2");
-        assert_eq!(json["pins"][0]["lines"][0]["marked"], false);
+        assert_eq!(json["pins"][0]["lines"][0], "1 drrs-v2");
+        assert_eq!(json["pins"][0]["marked"], false);
         assert_eq!(json["work_pane_id"], "w1:p12");
         assert_eq!(store.load().unwrap().pins.len(), 1);
+    }
+
+    #[test]
+    fn per_line_format_is_read_and_written_back_per_pin() {
+        let state_dir = tempfile::tempdir().unwrap();
+        let store = PinStore::new(state_dir.path(), "s1", "w1:t1").unwrap();
+        fs::create_dir_all(store.tabs_dir()).unwrap();
+        fs::write(
+            store.path(),
+            r#"{"pins":[{"id":1,"created_at":"t","lines":[{"text":"a","marked":true},{"text":"b","marked":true}]},{"id":2,"created_at":"t","lines":[{"text":"c","marked":true},{"text":"d"}]},{"id":3,"created_at":"t","lines":[]}]}"#,
+        )
+        .unwrap();
+
+        let pins = store.load().unwrap().pins;
+        assert!(pins[0].marked);
+        assert_eq!(pins[0].lines, ["a", "b"]);
+        assert!(!pins[1].marked);
+        assert_eq!(pins[1].lines, ["c", "d"]);
+        assert!(!pins[2].marked);
+
+        store.update(|_| ()).unwrap();
+        let json: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(store.path()).unwrap()).unwrap();
+        assert_eq!(json["pins"][0]["lines"][0], "a");
+        assert_eq!(json["pins"][0]["marked"], true);
     }
 
     #[test]

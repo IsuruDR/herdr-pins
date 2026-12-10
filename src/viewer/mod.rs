@@ -2,9 +2,12 @@
 //! changes, and reacts to keys and the mouse. Exits when the tab has no pins,
 //! and Herdr then closes the pane.
 
+pub mod blocks;
 pub mod draw;
 pub mod state;
+pub mod table;
 mod terminal;
+pub mod wrap;
 
 use crate::config;
 use crate::env::PluginEnv;
@@ -212,8 +215,8 @@ mod tests {
         let outcome = state.handle_key(key(KeyCode::Char(' ')));
         apply(outcome, &mut state, &store, &herdr, None).unwrap();
 
-        assert!(store.load().unwrap().pins[0].lines[0].marked);
-        assert!(state.pins()[0].lines[0].marked);
+        assert!(store.load().unwrap().pins[0].marked);
+        assert!(state.pins()[0].marked);
         assert!(herdr.calls().is_empty());
     }
 
