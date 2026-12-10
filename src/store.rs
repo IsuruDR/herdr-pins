@@ -23,9 +23,9 @@ pub struct PinFile {
     /// user yet or waits for the answer.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub clear_requested: bool,
-    /// The pin that `add` asks the viewer to show: the pin that already holds
-    /// the text of a second `add`. The viewer moves the cursor to it and
-    /// removes this request.
+    /// The pin that `add` asks the viewer to show: the new pin, or the pin
+    /// that already holds the text of a second `add`. The viewer moves the
+    /// cursor to it and removes this request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub show_pin_id: Option<u64>,
 }
