@@ -160,5 +160,5 @@ Then remove the three key bindings from `~/.config/herdr/config.toml`.
 - herdr-pin reads the clipboard. Herdr clears a mouse selection when you press a key, before the plugin runs, so the clipboard is the only place where the selection still is. If you copy other text between the selection and the key, that text is pinned. The real fix needs a change in Herdr: a way to give the selection to a plugin.
 - The pin keeps the text as you selected it. A mouse selection can end with a part of the next line, and a table keeps its border lines.
 - A long line continues on the next rows of the pin pane. Wide characters, such as most emoji and CJK text, count as one column, so such a row can be cut at the right edge.
-- Two Herdr clients on the same session share the pin pane of a tab. The pane that Esc returns to is the one that `prefix+f` remembered last, from any client.
+- Two Herdr clients on the same session share the pin pane of a tab. The pane that Esc returns to is the one that `prefix+f` remembered last, from any client. If no client used `prefix+f`, it is the pane of the first pin.
 - After a restart, a tab whose remembered pane is gone gets no pin pane. Its pins stay, and the next pin in that tab opens the pane again.
