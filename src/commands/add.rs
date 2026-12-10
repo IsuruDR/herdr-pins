@@ -10,8 +10,18 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 #[derive(Debug, PartialEq, Eq)]
+pub enum PinnedAs {
+    /// The text became a new pin with this id.
+    NewPin(u64),
+    /// A pin with this id already holds the same text, so no pin was added.
+    /// The clipboard keeps its text after a pin, and a second press of the
+    /// shortcut must not pin it again.
+    ExistingPin(u64),
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub struct Added {
-    pub pin_id: u64,
+    pub pin: PinnedAs,
     /// The pane that `add` opened, or None when the tab had a pin pane.
     pub opened_pane_id: Option<String>,
 }
@@ -29,14 +39,17 @@ pub fn add(
     // Write the pin first, so the viewer finds it when the pane starts. Store
     // the work pane when none is stored, so a click or Esc returns the focus
     // after the first pin.
-    let pin_id = store.update(|file| {
+    let pin = store.update(|file| {
         if file.work_pane_id.is_none() {
             file.work_pane_id = env.pane_id.clone();
         }
         // A request that got no answer, for example because the pin pane was
         // closed, must not ask again after a new pin.
         file.clear_requested = false;
-        file.append(lines, env.pane_id.clone(), created_at)
+        match file.pin_with_lines(&lines) {
+            Some(pin_id) => PinnedAs::ExistingPin(pin_id),
+            None => PinnedAs::NewPin(file.append(lines, env.pane_id.clone(), created_at)),
+        }
     })?;
     let opened_pane_id = if herdr.pin_panes_in_tab(tab_id)?.is_empty() {
         let work_pane_id = env.pane_id.as_deref().ok_or("Herdr gave no pane id")?;
@@ -45,7 +58,7 @@ pub fn add(
         None
     };
     Ok(Added {
-        pin_id,
+        pin,
         opened_pane_id,
     })
 }
@@ -76,7 +89,7 @@ mod tests {
         assert_eq!(
             added,
             Added {
-                pin_id: 1,
+                pin: PinnedAs::NewPin(1),
                 opened_pane_id: Some("w1:p9".into())
             }
         );
@@ -105,7 +118,7 @@ mod tests {
 
         let file = env.pin_store("w1:t1").unwrap().load().unwrap();
         assert_eq!(file.pins[0].lines, ["first", "f"]);
-        assert_eq!(added.pin_id, 2);
+        assert_eq!(added.pin, PinnedAs::NewPin(2));
         assert_eq!(added.opened_pane_id, None);
         assert!(
             !herdr
@@ -144,6 +157,31 @@ mod tests {
         assert_eq!(err.to_string(), TextError::Empty.to_string());
         assert!(herdr.calls().is_empty());
         assert!(!env.pin_store("w1:t1").unwrap().path().exists());
+    }
+
+    #[test]
+    fn add_of_text_that_a_pin_holds_adds_no_pin_until_that_pin_is_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let env = test_env(dir.path());
+        let herdr = FakeHerdr {
+            pin_panes: vec!["w1:p9".into()],
+            ..FakeHerdr::default()
+        };
+        let store = env.pin_store("w1:t1").unwrap();
+        add(&env, &herdr, || Ok("same\ntext".into()), NOW.into()).unwrap();
+        add(&env, &herdr, || Ok("other".into()), NOW.into()).unwrap();
+
+        // The clipboard text differs only in blank edges and trailing spaces.
+        let again = add(&env, &herdr, || Ok("\nsame  \ntext\n".into()), NOW.into()).unwrap();
+
+        assert_eq!(again.pin, PinnedAs::ExistingPin(1));
+        assert_eq!(store.load().unwrap().pins.len(), 2);
+
+        store.update(|file| file.unpin(1)).unwrap();
+        let after_unpin = add(&env, &herdr, || Ok("same\ntext".into()), NOW.into()).unwrap();
+
+        assert_eq!(after_unpin.pin, PinnedAs::NewPin(3));
+        assert_eq!(store.load().unwrap().pins.len(), 2);
     }
 
     #[test]

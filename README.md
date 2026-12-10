@@ -166,7 +166,7 @@ The pin pane opens on the right and shows the three lines. You continue to type 
 | Go back to your pane | Press Esc |
 | Remove all pins of the tab | Press `prefix+shift+a`. The pin pane asks `Clear all 5 pins?`. Press `y` for yes. Any other key or a click is no |
 
-One selection makes one pin, with one check box. For two pins, select and pin two times. To check off items one at a time, pin each item as its own pin. A selection in copy mode works too.
+One selection makes one pin, with one check box. Text that a pin of the tab already holds is not pinned a second time, so a second press of `prefix+a` adds nothing. For two pins, select and pin two times. To check off items one at a time, pin each item as its own pin. A selection in copy mode works too.
 
 The pin pane lays the text out again for its width. The lines of a paragraph are joined and wrapped at words. A table drawn with box characters is drawn again to fit. A table that cannot fit shows each row as `Header: value` lines. The pin keeps the text as you selected it.
 

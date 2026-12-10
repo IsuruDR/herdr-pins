@@ -120,6 +120,14 @@ pub fn lines_from_text(text: &str) -> Vec<String> {
 }
 
 impl PinFile {
+    /// The id of the pin that holds exactly these lines, if there is one.
+    pub fn pin_with_lines(&self, lines: &[String]) -> Option<u64> {
+        self.pins
+            .iter()
+            .find(|pin| pin.lines == lines)
+            .map(|pin| pin.id)
+    }
+
     /// Appends a pin that is not marked and returns its id: the highest id in
     /// the file plus one.
     pub fn append(
