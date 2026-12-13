@@ -153,7 +153,7 @@ The pin pane opens on the right and shows the three lines. You continue to type 
 ## How to use it
 
 ```
- drag-select  -->  prefix+a  -->  the block is a new pin at the bottom of the pin pane
+ drag-select  -->  prefix+a  -->  the block is a new pin at the top of the pin pane
  click the first row of a pin, the one with the [ ] box  -->  the pin is marked as done, and you type on in your pane
 ```
 
@@ -166,7 +166,7 @@ The pin pane opens on the right and shows the three lines. You continue to type 
 | Go back to your pane | Press Esc |
 | Remove all pins of the tab | Press `prefix+shift+a`. The pin pane asks `Clear all 5 pins?`. Press `y` for yes. Any other key or a click is no. The pane stays open |
 
-One selection makes one pin, with one check box. Text that a pin of the tab already holds is not pinned a second time, so a second press of `prefix+a` adds nothing. The pin pane moves its cursor to the pin that holds the text and scrolls to it. For two pins, select and pin two times. To check off items one at a time, pin each item as its own pin. A selection in copy mode works too.
+One selection makes one pin, with one check box. Text that a pin of the tab already holds is not pinned a second time, so a second press of `prefix+a` adds nothing. The newest pin is at the top. After `prefix+a`, the pin pane moves its cursor to the new pin, or to the pin that already holds the text, and scrolls to it. For two pins, select and pin two times. To check off items one at a time, pin each item as its own pin. A selection in copy mode works too.
 
 The pin pane lays the text out again for its width. The lines of a paragraph are joined and wrapped at words. A table drawn with box characters is drawn again to fit. A table that cannot fit shows each row as `Header: value` lines. The pin keeps the text as you selected it.
 

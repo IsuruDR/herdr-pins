@@ -13,9 +13,9 @@ use time::format_description::well_known::Rfc3339;
 pub enum PinnedAs {
     /// The text became a new pin with this id.
     NewPin(u64),
-    /// A pin with this id already holds the same text, so no pin was added,
-    /// and the viewer is asked to show that pin. The clipboard keeps its text
-    /// after a pin, and a second press of the shortcut must not pin it again.
+    /// A pin with this id already holds the same text, so no pin was added.
+    /// The clipboard keeps its text after a pin, and a second press of the
+    /// shortcut must not pin it again.
     ExistingPin(u64),
 }
 
@@ -46,13 +46,15 @@ pub fn add(
         // A request that got no answer, for example because the pin pane was
         // closed, must not ask again after a new pin.
         file.clear_requested = false;
-        match file.pin_with_lines(&lines) {
-            Some(pin_id) => {
-                file.show_pin_id = Some(pin_id);
-                PinnedAs::ExistingPin(pin_id)
-            }
+        let pin = match file.pin_with_lines(&lines) {
+            Some(pin_id) => PinnedAs::ExistingPin(pin_id),
             None => PinnedAs::NewPin(file.append(lines, env.pane_id.clone(), created_at)),
-        }
+        };
+        // The viewer goes to the pin of this `add`: the new pin at the top,
+        // or the pin that already holds the text.
+        let (PinnedAs::NewPin(pin_id) | PinnedAs::ExistingPin(pin_id)) = pin;
+        file.show_pin_id = Some(pin_id);
+        pin
     })?;
     let opened_pane_id = if herdr.pin_panes_in_tab(tab_id)?.is_empty() {
         let work_pane_id = env.pane_id.as_deref().ok_or("Herdr gave no pane id")?;
@@ -186,7 +188,9 @@ mod tests {
         let after_unpin = add(&env, &herdr, || Ok("same\ntext".into()), NOW.into()).unwrap();
 
         assert_eq!(after_unpin.pin, PinnedAs::NewPin(3));
-        assert_eq!(store.load().unwrap().pins.len(), 2);
+        let file = store.load().unwrap();
+        assert_eq!(file.pins.len(), 2);
+        assert_eq!(file.show_pin_id, Some(3));
     }
 
     #[test]

@@ -12,7 +12,7 @@ pub mod wrap;
 use crate::config;
 use crate::env::PluginEnv;
 use crate::herdr::{Herdr, ResizeDirection};
-use crate::store::PinStore;
+use crate::store::{Pin, PinStore};
 use crossterm::event::{self, Event, MouseEventKind};
 use notify::{RecursiveMode, Watcher};
 use state::{FocusAfter, Outcome, ViewerState};
@@ -55,7 +55,7 @@ pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
     });
 
     let mut screen = terminal::Screen::enter()?;
-    let mut state = ViewerState::new(file.pins.clone(), screen.size()?);
+    let mut state = ViewerState::new(newest_first(file.pins), screen.size()?);
     state.set_clear_requested(file.clear_requested);
     show_requested_pin(file.show_pin_id, &mut state, &store)?;
     screen.render(&state)?;
@@ -64,8 +64,9 @@ pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
             Input::PinFileChanged => {
                 if let Ok(file) = store.load() {
                     state.set_clear_requested(file.clear_requested);
-                    if file.pins != state.pins() {
-                        state.set_pins(file.pins);
+                    let pins = newest_first(file.pins);
+                    if pins != state.pins() {
+                        state.set_pins(pins);
                     }
                     show_requested_pin(file.show_pin_id, &mut state, &store)?;
                 }
@@ -87,6 +88,13 @@ pub fn run(env: &PluginEnv, herdr: &impl Herdr) -> Result<(), Box<dyn Error>> {
         screen.render(&state)?;
     }
     Ok(())
+}
+
+/// The pins in the order of the pane: the newest pin at the top. The pin file
+/// keeps them in the order they were pinned.
+fn newest_first(mut pins: Vec<Pin>) -> Vec<Pin> {
+    pins.reverse();
+    pins
 }
 
 /// Moves the cursor to the pin that `add` asked to show, and removes the
@@ -118,7 +126,7 @@ fn apply(
             file.clone()
         })?;
         state.set_clear_requested(file.clear_requested);
-        state.set_pins(file.pins);
+        state.set_pins(newest_first(file.pins));
     }
     let send_focus_back = match outcome.focus {
         FocusAfter::Stays => false,
@@ -342,11 +350,14 @@ mod tests {
                 file.clone()
             })
             .unwrap();
-        state.set_pins(file.pins);
+        state.set_pins(newest_first(file.pins));
+        // Pin 2 is the newest, so it is the first pin of the pane.
+        assert_eq!(state.pins()[0].id, 2);
+        assert_eq!(state.cursor(), Some(1));
 
         show_requested_pin(file.show_pin_id, &mut state, &store).unwrap();
 
-        assert_eq!(state.cursor(), Some(1));
+        assert_eq!(state.cursor(), Some(0));
         assert_eq!(store.load().unwrap().show_pin_id, None);
     }
 }
